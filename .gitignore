@@ -1,0 +1,5 @@
+.gitignore
+jgs-testing-data
+/project_report_text.txt
+/project_report.docx
+/project_report.zip
