@@ -6,7 +6,7 @@ Description: Desktop Java/Swing video player that overlays gaze points from CSV 
 
 ## Build & Run
 
-1. Install Java 21+ (project currently targets Java 24).
+1. Install Java 25 or newer (the project targets Java 25 LTS).
 2. From the `main/` directory run:
 
    ```bash
