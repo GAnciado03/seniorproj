@@ -15,13 +15,10 @@ import java.util.concurrent.Future;
 import static java.lang.System.nanoTime;
 
 /**
- * Worker thread that pulls frames from a VideoSource, converts them
- * to BufferedImage, renders via VideoRenderer,
- * handles pause/seek requests, and regulates timing based on FPS and speed.
- * Renders every grabbed frame (no frame skipping) for smooth playback.
+ * Decodes and renders video frames on a playback worker thread.
  *
  * @author Glenn Anciado
- * @version 2.0
+ * @version 2.2
  */
 
 public class PlaybackThread extends Thread{
@@ -73,7 +70,6 @@ public class PlaybackThread extends Thread{
 
     public void requestSeekMs(long ms) {
         synchronized (this) { pendingSeekMs = ms; }
-        interrupt();
         synchronized(pauseLock){ pauseLock.notifyAll(); }
     }
 
@@ -103,9 +99,11 @@ public class PlaybackThread extends Thread{
             }
             long duration = source.durationMs();
             long nextTickNs = System.nanoTime();
+            // A newly opened video displays one preview frame even when it starts paused.
+            boolean displayedFirstFrame = false;
             while(playing) {
                 synchronized (pauseLock) {
-                    while(paused && playing) {
+                    while(paused && displayedFirstFrame && playing && !hasPendingSeek()) {
                         try {
                             pauseLock.wait();
                         } catch (Exception e) {
@@ -121,7 +119,8 @@ public class PlaybackThread extends Thread{
                     nextTickNs = System.nanoTime();
                 }
 
-                while (pipeline.size() < PIPELINE_DEPTH && playing && !hasPendingSeek()) {
+                while (pipeline.size() < PIPELINE_DEPTH && (!paused || pipeline.isEmpty())
+                        && playing && !hasPendingSeek()) {
                     if(!source.grab()) {
                         playing = false;
                         break;
@@ -137,9 +136,14 @@ public class PlaybackThread extends Thread{
                         break;
                     }
                     long pos = source.positionMs();
+                    long frameIndex = source.frameIndex();
                     Mat matCopy = frame.clone();
                     Future<BufferedImage> future = frameConvertExecutor.submit(() -> FrameConverter.matToBufferedImage(matCopy));
-                    pipeline.add(new FrameJob(matCopy, future, pos));
+                    pipeline.add(new FrameJob(matCopy, future, pos, frameIndex));
+                }
+
+                if (hasPendingSeek()) {
+                    continue;
                 }
 
                 FrameJob job = pipeline.poll();
@@ -151,11 +155,14 @@ public class PlaybackThread extends Thread{
                 }
 
                 BufferedImage img = job.awaitImage();
-                renderer.renderFrame(applyTargetResolution(img));
-
+                if (hasPendingSeek()) {
+                    continue;
+                }
                 long pos = job.positionMs();
+                renderer.renderFrame(applyTargetResolution(img), pos, job.frameIndex());
                 if(progressListener != null) progressListener.onProgress(pos, duration);
                 renderer.onProgress(pos, duration);
+                displayedFirstFrame = true;
 
                 double sp = (config.speed <= 0) ? 1.0 : config.speed;
                 long periodNs = (long) (1_000_000_000.0 / (fps * sp));
@@ -236,11 +243,13 @@ public class PlaybackThread extends Thread{
         private final Mat mat;
         private final Future<BufferedImage> future;
         private final long positionMs;
+        private final long frameIndex;
 
-        FrameJob(Mat mat, Future<BufferedImage> future, long positionMs) {
+        FrameJob(Mat mat, Future<BufferedImage> future, long positionMs, long frameIndex) {
             this.mat = mat;
             this.future = future;
             this.positionMs = positionMs;
+            this.frameIndex = frameIndex;
         }
 
         BufferedImage awaitImage() {
@@ -260,6 +269,10 @@ public class PlaybackThread extends Thread{
 
         long positionMs() {
             return positionMs;
+        }
+
+        long frameIndex() {
+            return frameIndex;
         }
     }
 }

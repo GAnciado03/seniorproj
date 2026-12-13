@@ -2,14 +2,15 @@ package videoapp.ui;
 
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Manages overlay points (static and timed) and paints them onto the video surface.
+ * Draws static and timed overlays on video frames.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 2.0
  */
 public final class OverlayRenderer {
     private static final long MAX_INTERP_GAP_MS = 250;
@@ -17,6 +18,8 @@ public final class OverlayRenderer {
 
     private final List<OverlayPoint> overlayPoints = new CopyOnWriteArrayList<>();
     private final List<TimedOverlayPoint> timedOverlayPoints = new CopyOnWriteArrayList<>();
+    private volatile List<TimedOverlayPoint> frameFixations = List.of();
+    private volatile boolean preferFrameRanges = true;
 
     private volatile long overlayTimeOffsetMs = 0L;
     private volatile long currentPosMs = 0L;
@@ -24,6 +27,7 @@ public final class OverlayRenderer {
     public void setOverlayPoints(List<OverlayPoint> points) {
         overlayPoints.clear();
         timedOverlayPoints.clear();
+        frameFixations = List.of();
         if (points != null) {
             overlayPoints.addAll(points);
         }
@@ -32,14 +36,24 @@ public final class OverlayRenderer {
     public void setTimedOverlayPoints(List<TimedOverlayPoint> points) {
         timedOverlayPoints.clear();
         overlayPoints.clear();
+        frameFixations = List.of();
+        preferFrameRanges = true;
         if (points != null) {
             List<TimedOverlayPoint> sorted = new ArrayList<>(points);
-            sorted.sort(java.util.Comparator.comparingLong(p -> p.timeMs));
+            sorted.sort(Comparator.comparingLong(p -> p.timeMs));
             timedOverlayPoints.addAll(sorted);
+            if (sorted.stream().allMatch(TimedOverlayPoint::hasFrameRange)) {
+                frameFixations = sorted.stream().sorted(Comparator.comparingLong(p -> p.startFrame)).toList();
+            }
         }
     }
 
     public void setOverlayTimeOffsetMs(long offsetMs) {
+        preferFrameRanges = false;
+        setEstimatedOverlayTimeOffsetMs(offsetMs);
+    }
+
+    void setEstimatedOverlayTimeOffsetMs(long offsetMs) {
         this.overlayTimeOffsetMs = offsetMs;
     }
 
@@ -74,12 +88,13 @@ public final class OverlayRenderer {
     }
 
     public void onProgress(long posMs) {
-        currentPosMs = posMs + overlayTimeOffsetMs;
+        currentPosMs = posMs;
     }
 
     public void clear() {
         overlayPoints.clear();
         timedOverlayPoints.clear();
+        frameFixations = List.of();
         overlayTimeOffsetMs = 0L;
         currentPosMs = 0L;
     }
@@ -92,6 +107,10 @@ public final class OverlayRenderer {
     }
 
     public void paint(Graphics2D graphics, VideoDrawArea drawArea) {
+        paint(graphics, drawArea, -1, -1);
+    }
+
+    void paint(Graphics2D graphics, VideoDrawArea drawArea, long positionMs, long frameIndex) {
         if (drawArea == null || (timedOverlayPoints.isEmpty() && overlayPoints.isEmpty())) {
             return;
         }
@@ -105,7 +124,10 @@ public final class OverlayRenderer {
         graphics.setFont(previousFont.deriveFont((float) style.fontSize()));
 
         if (!timedOverlayPoints.isEmpty()) {
-            OverlayLabel label = locateTimedOverlay(drawArea);
+            List<TimedOverlayPoint> fixations = frameFixations;
+            OverlayLabel label = preferFrameRanges && frameIndex >= 0 && !fixations.isEmpty()
+                    ? locateFrameFixation(drawArea, frameIndex, fixations)
+                    : locateTimedOverlay(drawArea, positionMs >= 0 ? positionMs : currentPosMs);
             if (label != null) {
                 drawRingAndLabel(graphics, label, style);
             }
@@ -126,19 +148,43 @@ public final class OverlayRenderer {
         }
     }
 
-    private OverlayLabel locateTimedOverlay(VideoDrawArea drawArea) {
+    private OverlayLabel locateFrameFixation(VideoDrawArea drawArea, long frameIndex,
+                                             List<TimedOverlayPoint> fixations) {
+        int lo = 0;
+        int hi = fixations.size();
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (fixations.get(mid).startFrame <= frameIndex) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+
+        // If ranges meet on the same frame, use the fixation that started most recently.
+        for (int i = lo - 1; i >= 0; i--) {
+            TimedOverlayPoint point = fixations.get(i);
+            if (frameIndex <= point.endFrame) {
+                return timedLabel(mapNorm(point.xNorm, point.yNorm, drawArea), point, i);
+            }
+        }
+        return null;
+    }
+
+    private OverlayLabel locateTimedOverlay(VideoDrawArea drawArea, long positionMs) {
         int n = timedOverlayPoints.size();
         if (n == 0) {
             return null;
         }
 
+        long overlayPosMs = positionMs + overlayTimeOffsetMs;
         int lo = 0;
         int hi = n - 1;
         int pos = n;
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
             long t = timedOverlayPoints.get(mid).timeMs;
-            if (t >= currentPosMs) {
+            if (t > overlayPosMs) {
                 pos = mid;
                 hi = mid - 1;
             } else {
@@ -149,10 +195,10 @@ public final class OverlayRenderer {
         TimedOverlayPoint right = (pos < n) ? timedOverlayPoints.get(pos) : null;
         TimedOverlayPoint left = (pos - 1 >= 0) ? timedOverlayPoints.get(pos - 1) : null;
 
-        OverlayLocation location = interpolateTimedPoint(left, right, drawArea);
+        OverlayLocation location = interpolateTimedPoint(left, right, drawArea, overlayPosMs);
         int labelIndex = Math.max(0, pos - 1);
         if (location == null) {
-            var fallback = pickNearestWithinWindow(left, right, pos, drawArea);
+            var fallback = pickNearestWithinWindow(left, right, pos, drawArea, overlayPosMs);
             if (fallback != null) {
                 location = fallback.location();
                 labelIndex = Math.max(0, fallback.index());
@@ -162,21 +208,27 @@ public final class OverlayRenderer {
         if (location == null) {
             return null;
         }
-        String label = Integer.toString(labelIndex + 1);
+        return timedLabel(location, timedOverlayPoints.get(labelIndex), labelIndex);
+    }
+
+    private OverlayLabel timedLabel(OverlayLocation location, TimedOverlayPoint point, int index) {
+        String label = point.fixationId == null || point.fixationId.isEmpty()
+                ? Integer.toString(index + 1) : point.fixationId;
         return new OverlayLabel(location.roundX(), location.roundY(), label);
     }
 
     private OverlayLocation interpolateTimedPoint(TimedOverlayPoint left,
                                                   TimedOverlayPoint right,
-                                                  VideoDrawArea drawArea) {
+                                                  VideoDrawArea drawArea,
+                                                  long overlayPosMs) {
         if (left == null || right == null || right.timeMs <= left.timeMs) {
             return null;
         }
         long gap = right.timeMs - left.timeMs;
-        if (gap > MAX_INTERP_GAP_MS || currentPosMs < left.timeMs || currentPosMs > right.timeMs) {
+        if (gap > MAX_INTERP_GAP_MS || overlayPosMs < left.timeMs || overlayPosMs > right.timeMs) {
             return null;
         }
-        double weight = (currentPosMs - left.timeMs) / (double) gap;
+        double weight = (overlayPosMs - left.timeMs) / (double) gap;
         double xn = left.xNorm + (right.xNorm - left.xNorm) * weight;
         double yn = left.yNorm + (right.yNorm - left.yNorm) * weight;
         return mapNorm(xn, yn, drawArea);
@@ -185,12 +237,13 @@ public final class OverlayRenderer {
     private OverlayFallback pickNearestWithinWindow(TimedOverlayPoint left,
                                                     TimedOverlayPoint right,
                                                     int pos,
-                                                    VideoDrawArea drawArea) {
+                                                    VideoDrawArea drawArea,
+                                                    long overlayPosMs) {
         TimedOverlayPoint nearest = null;
         long bestDt = Long.MAX_VALUE;
         int index = -1;
         if (left != null) {
-            long dt = Math.abs(currentPosMs - left.timeMs);
+            long dt = Math.abs(overlayPosMs - left.timeMs);
             if (dt < bestDt) {
                 bestDt = dt;
                 nearest = left;
@@ -198,7 +251,7 @@ public final class OverlayRenderer {
             }
         }
         if (right != null) {
-            long dt = Math.abs(currentPosMs - right.timeMs);
+            long dt = Math.abs(overlayPosMs - right.timeMs);
             if (dt < bestDt) {
                 bestDt = dt;
                 nearest = right;

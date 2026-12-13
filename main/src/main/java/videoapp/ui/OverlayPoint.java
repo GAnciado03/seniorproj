@@ -1,11 +1,7 @@
 package videoapp.ui;
 
 /**
- * Simple immutable value type representing a normalized overlay point
- * location on the video surface. Coordinates are in the range
- * [0,1] relative to video width/height.
- *
- * Not a singleton: many instances are expected (one per CSV row).
+ * Represents normalized coordinates for a video overlay point.
  *
  * @author Glenn Anciado
  * @version 1.0

@@ -7,16 +7,13 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
-import java.net.URL;
 import java.util.function.Consumer;
 
 /**
- * Composite control with a play/pause button, a seek slider, and a time label.
- * Uses fixed-size vector icons so toggling doesn't shift layout.
- * Provides hooks for external play/pause action and seeking by fraction.
+ * Provides playback controls, seeking, and progress display.
  *
  * @author Glenn Anciado
- * @version 2.0
+ * @version 2.1
  */
 
 public class ProgressBar extends JPanel{
@@ -41,11 +38,10 @@ public class ProgressBar extends JPanel{
     private Runnable onSeekStart;
     private Runnable onSeekEnd;
 
-    private Icon playIcon = new PlayPauseIcon(18, 18, PlayPauseIcon.Type.PLAY, Color.BLACK);
-    private Icon pauseIcon = new PlayPauseIcon(18, 18, PlayPauseIcon.Type.PAUSE, Color.BLACK);
-    private Icon settingsIcon = new GearIcon(18, 18, new Color(80, 80, 80));
-    private Icon fsEnterIcon = new FullscreenIcon(18, 18, FullscreenIcon.Mode.ENTER, new Color(80, 80, 80));
-    private Icon fsExitIcon = new FullscreenIcon(18, 18, FullscreenIcon.Mode.EXIT, new Color(80, 80, 80));
+    private Icon playIcon;
+    private Icon pauseIcon;
+    private Icon fsEnterIcon;
+    private Icon fsExitIcon;
 
     public ProgressBar() {
         super(new BorderLayout(12, 0));
@@ -53,7 +49,6 @@ public class ProgressBar extends JPanel{
         play.setFocusable(false);
         play.setMargin(new Insets(4, 8, 4, 8));
         play.setText(null);
-        play.setIcon(playIcon);
         play.setPreferredSize(new Dimension(36, 28));
         leftPanel.add(play);
 
@@ -64,14 +59,12 @@ public class ProgressBar extends JPanel{
         settings.setFocusable(false);
         settings.setMargin(new Insets(4, 6, 4, 6));
         settings.setText(null);
-        settings.setIcon(settingsIcon);
         settings.setPreferredSize(new Dimension(32, 28));
         rightPanel.add(settings);
 
         fullscreen.setFocusable(false);
         fullscreen.setMargin(new Insets(4, 6, 4, 6));
         fullscreen.setText(null);
-        fullscreen.setIcon(fsEnterIcon);
         fullscreen.setPreferredSize(new Dimension(32, 28));
         rightPanel.add(fullscreen);
         add(leftPanel, BorderLayout.WEST);
@@ -164,35 +157,11 @@ public class ProgressBar extends JPanel{
 
     private void rebuildIcons(ThemePalette palette) {
         Color iconColor = (palette.iconColor() != null) ? palette.iconColor() : Color.BLACK;
-        boolean dark = palette.isDark();
         this.playIcon = new PlayPauseIcon(18, 18, PlayPauseIcon.Type.PLAY, iconColor);
         this.pauseIcon = new PlayPauseIcon(18, 18, PlayPauseIcon.Type.PAUSE, iconColor);
-        this.settingsIcon = loadIcon(
-                dark ? "/settings_darkmode.png" : "/settings.png",
-                18, 18,
-                new GearIcon(18, 18, iconColor));
-        this.fsEnterIcon = loadIcon(
-                dark ? "/fullscreen_darkmode.png" : "/fullscreen.png",
-                18, 18,
-                new FullscreenIcon(18, 18, FullscreenIcon.Mode.ENTER, iconColor));
-        this.fsExitIcon = loadIcon(
-                dark ? "/minimize_darkmode.png" : "/minimize.png",
-                18, 18,
-                new FullscreenIcon(18, 18, FullscreenIcon.Mode.EXIT, iconColor));
-        settings.setIcon(settingsIcon);
-        fullscreen.setIcon(fullscreenOn ? fsExitIcon : fsEnterIcon);
-    }
-
-    private Icon loadIcon(String resourcePath, int width, int height, Icon fallback) {
-        try {
-            URL url = ProgressBar.class.getResource(resourcePath);
-            if (url != null) {
-                ImageIcon icon = new ImageIcon(url);
-                Image scaled = icon.getImage().getScaledInstance(Math.max(8, width), Math.max(8, height), Image.SCALE_SMOOTH);
-                return new ImageIcon(scaled);
-            }
-        } catch (Exception ignore) { }
-        return fallback;
+        this.fsEnterIcon = new FullscreenIcon(18, 18, FullscreenIcon.Mode.ENTER, iconColor);
+        this.fsExitIcon = new FullscreenIcon(18, 18, FullscreenIcon.Mode.EXIT, iconColor);
+        settings.setIcon(new GearIcon(18, 18, iconColor));
     }
 
     private void updateSliderFromMouse(MouseEvent e) {

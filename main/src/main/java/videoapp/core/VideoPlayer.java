@@ -1,18 +1,17 @@
 package videoapp.core;
 
 /**
- * High-level controller for video playback. Manages opening a source,
- * spawning the playback thread, and providing controls like play, pause,
- * seek, speed, target size, and progress callbacks.
+ * Controls video playback and its configuration.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 1.2
  */
 
 public class VideoPlayer {
     public PlaybackThread thread;
     private VideoSource capture;
     private boolean paused = false;
+    private double sourceFps;
     private final VideoRenderer renderer;
     private final PlaybackConfig config = new PlaybackConfig();
     private ProgressListener progressListener;
@@ -23,7 +22,15 @@ public class VideoPlayer {
     }
 
     public synchronized boolean play(String path) {
-        stop(); paused = false;
+        return startPlayback(path, false);
+    }
+
+    public synchronized boolean playPaused(String path) {
+        return startPlayback(path, true);
+    }
+
+    private boolean startPlayback(String path, boolean startPaused) {
+        stop();
         currentSourcePath = path;
         capture = new VideoSource();
         if(!capture.open(path)) {
@@ -32,7 +39,10 @@ public class VideoPlayer {
             currentSourcePath = null;
             return false;
         }
+        sourceFps = capture.fps();
         thread = new PlaybackThread(capture, renderer, config, progressListener);
+        paused = startPaused;
+        thread.setPaused(startPaused);
         thread.start();
         return true;
     }
@@ -53,6 +63,7 @@ public class VideoPlayer {
         }
         renderer.onStopped();
         paused = false;
+        sourceFps = 0.0;
         if (thread == null) {
             currentSourcePath = null;
         }
@@ -114,7 +125,7 @@ public class VideoPlayer {
      }
 
      public synchronized double fps() {
-        return (capture != null) ? capture.fps() : 0.0;
+        return sourceFps;
      }
 
      public void setProgressListener(ProgressListener l) {

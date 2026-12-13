@@ -8,10 +8,10 @@ import java.awt.*;
 import java.util.Objects;
 
 /**
- * Applies and persists the UI theme so components stay consistent.
+ * Applies and stores the selected interface theme.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 1.1
  */
 public final class ThemeController {
     private final JFrame frame;
@@ -20,6 +20,7 @@ public final class ThemeController {
     private final JPanel controlsPanel;
     private final JPanel southPanel;
     private final JButton loadButton;
+    private final JLabel videoNameLabel;
     private final AppPrefs prefs;
 
     private ThemePalette palette;
@@ -30,13 +31,15 @@ public final class ThemeController {
                            ProgressBar progressBar,
                            JPanel controlsPanel,
                            JPanel southPanel,
-                           JButton loadButton) {
+                           JButton loadButton,
+                           JLabel videoNameLabel) {
         this.frame = Objects.requireNonNull(frame, "frame");
         this.videoPanel = Objects.requireNonNull(videoPanel, "videoPanel");
         this.progressBar = Objects.requireNonNull(progressBar, "progressBar");
         this.controlsPanel = Objects.requireNonNull(controlsPanel, "controlsPanel");
         this.southPanel = Objects.requireNonNull(southPanel, "southPanel");
         this.loadButton = Objects.requireNonNull(loadButton, "loadButton");
+        this.videoNameLabel = Objects.requireNonNull(videoNameLabel, "videoNameLabel");
         this.prefs = AppPrefs.get();
     }
 
@@ -73,6 +76,7 @@ public final class ThemeController {
 
         controlsPanel.setBackground(palette.panelBackground());
         southPanel.setBackground(palette.panelBackground());
+        videoNameLabel.setForeground(palette.textColor());
         progressBar.applyTheme(palette);
         videoPanel.setSurfaceBackground(palette.videoBackground());
 

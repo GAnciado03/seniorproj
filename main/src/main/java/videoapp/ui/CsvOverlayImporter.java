@@ -3,7 +3,6 @@ package videoapp.ui;
 import videoapp.core.VideoPlayer;
 import videoapp.util.CsvOverlayLoader;
 
-import javax.swing.*;
 import java.awt.*;
 import java.io.File;
 import java.util.List;
@@ -11,10 +10,10 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Coordinates CSV selection and overlay loading for the video panel.
+ * Loads CSV overlays and applies them to the video panel.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 2.0
  */
 
 public final class CsvOverlayImporter {
@@ -40,7 +39,11 @@ public final class CsvOverlayImporter {
     }
 
     public File chooseCsvFile() {
-        return promptForCsv();
+        File file = chooserDelegate.chooseFile(parent, "Select CSV with surfaceX,surfaceY");
+        if (file != null) {
+            chooserDelegate.rememberSelection(file);
+        }
+        return file;
     }
 
     public OverlayPayload loadOverlayPayload(File file, int heatRows, int heatCols) {
@@ -62,39 +65,20 @@ public final class CsvOverlayImporter {
         }
         videoPanel.applyOverlayPayload(payload);
         if (payload.timed()) {
-            double fps = player.fps();
             Long saved = overlayOffsetProvider.apply(payload.source());
-            Long autoOffset = overlayLoader.suggestOffsetFromFrameIndex(payload.source(), fps);
             if (saved != null) {
                 videoPanel.setOverlayTimeOffsetMs(saved);
-            } else if (autoOffset != null) {
-                videoPanel.setOverlayTimeOffsetMs(autoOffset);
             } else {
-                videoPanel.setTimedOverlayAnchorIndex(1);
+                Long estimate = overlayLoader.suggestOffsetFromFrameIndex(payload.source(), player.fps());
+                if (estimate != null) {
+                    videoPanel.setEstimatedOverlayTimeOffsetMs(estimate);
+                } else {
+                    videoPanel.setTimedOverlayAnchorIndex(1);
+                }
             }
         } else {
             videoPanel.setOverlayTimeOffsetMs(0);
         }
-        JOptionPane.showMessageDialog(parent,
-                payload.message(),
-                "CSV Imported",
-                JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    private File promptForCsv() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Select CSV with surfaceX,surfaceY");
-        chooserDelegate.configure(chooser);
-        File start = chooserDelegate.initialDirectory();
-        if (start != null) {
-            chooser.setCurrentDirectory(start);
-        }
-        if (chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
-            File file = chooser.getSelectedFile();
-            chooserDelegate.rememberSelection(file);
-            return file;
-        }
-        return null;
     }
 
     private HeatmapSnapshot buildSnapshot(List<? extends OverlayPoint> points, int rows, int cols) {

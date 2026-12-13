@@ -1,7 +1,7 @@
 package videoapp.ui;
 
 /**
- * Immutable value representing the rectangle where the current video frame is drawn.
+ * Defines the area used to draw a video frame.
  *
  * @author Glenn Anciado
  * @version 1.0

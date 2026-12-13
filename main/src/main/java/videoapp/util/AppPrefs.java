@@ -4,8 +4,7 @@ import java.io.File;
 import java.util.prefs.Preferences;
 
 /**
- * Simple singleton wrapper around {@link java.util.prefs.Preferences}
- * with helpers for remembering and retrieving last-used directories.
+ * Stores preferences such as the last-used video and CSV directories.
  *
  * @author Glenn Anciado
  * @version 1.0

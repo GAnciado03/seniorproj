@@ -10,11 +10,10 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Swing panel responsible for drawing video frames plus overlays, the heatmap,
- * and the loading indicator.
+ * Renders video frames with overlays, heatmap, and loading state.
  *
  * @author Glenn Anciado
- * @version 2.0
+ * @version 2.1
  */
 public class VideoPanelRenderer extends JPanel implements VideoRenderer {
     public enum ScalingMode {FIT, FILL, STRETCH, AUTO}
@@ -23,7 +22,7 @@ public class VideoPanelRenderer extends JPanel implements VideoRenderer {
     private static final int HEAT_COLS = 32;
 
     private final AtomicBoolean packPending = new AtomicBoolean();
-    private volatile BufferedImage frame;
+    private volatile DisplayedFrame frame;
     private volatile ScalingMode mode = ScalingMode.AUTO;
     private final OverlayRenderer overlayRenderer = new OverlayRenderer();
     private final HeatmapOverlay heatmap = new HeatmapOverlay(HEAT_ROWS, HEAT_COLS);
@@ -63,7 +62,12 @@ public class VideoPanelRenderer extends JPanel implements VideoRenderer {
 
     @Override
     public void renderFrame(BufferedImage img) {
-        this.frame = img;
+        renderFrame(img, -1, -1);
+    }
+
+    @Override
+    public void renderFrame(BufferedImage img, long positionMs, long frameIndex) {
+        this.frame = img == null ? null : new DisplayedFrame(img, positionMs, frameIndex);
         this.loadingOverlay.hide();
         repaint();
     }
@@ -87,18 +91,18 @@ public class VideoPanelRenderer extends JPanel implements VideoRenderer {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        BufferedImage currentFrame = frame;
+        DisplayedFrame currentFrame = frame;
         if (currentFrame == null) {
             return;
         }
 
         Graphics2D graphics = (Graphics2D) g.create();
         try {
-            VideoDrawArea drawArea = configureGraphics(graphics, currentFrame);
-            graphics.drawImage(currentFrame, drawArea.x(), drawArea.y(), drawArea.width(), drawArea.height(), null);
+            VideoDrawArea drawArea = configureGraphics(graphics, currentFrame.image());
+            graphics.drawImage(currentFrame.image(), drawArea.x(), drawArea.y(), drawArea.width(), drawArea.height(), null);
             Rectangle heatArea = new Rectangle(drawArea.x(), drawArea.y(), drawArea.width(), drawArea.height());
             heatmap.paintHeatmap(graphics, heatArea);
-            drawOverlays(graphics, drawArea);
+            overlayRenderer.paint(graphics, drawArea, currentFrame.positionMs(), currentFrame.index());
             loadingOverlay.paint(graphics, heatArea);
             maybePackParent();
         } finally {
@@ -170,10 +174,6 @@ public class VideoPanelRenderer extends JPanel implements VideoRenderer {
         return new Dimension(drawW, drawH);
     }
 
-    private void drawOverlays(Graphics2D graphics, VideoDrawArea drawArea) {
-        overlayRenderer.paint(graphics, drawArea);
-    }
-
     public void setOverlayPoints(List<OverlayPoint> points) {
         overlayRenderer.setOverlayPoints(points);
         rebuildDensity();
@@ -188,6 +188,10 @@ public class VideoPanelRenderer extends JPanel implements VideoRenderer {
 
     public void setOverlayTimeOffsetMs(long offsetMs) {
         overlayRenderer.setOverlayTimeOffsetMs(offsetMs);
+    }
+
+    void setEstimatedOverlayTimeOffsetMs(long offsetMs) {
+        overlayRenderer.setEstimatedOverlayTimeOffsetMs(offsetMs);
     }
 
     public long getOverlayTimeOffsetMs() {
@@ -262,4 +266,6 @@ public class VideoPanelRenderer extends JPanel implements VideoRenderer {
         List<? extends OverlayPoint> source = overlayRenderer.snapshotForHeatmap();
         heatmap.rebuild(source);
     }
+
+    private record DisplayedFrame(BufferedImage image, long positionMs, long index) {}
 }

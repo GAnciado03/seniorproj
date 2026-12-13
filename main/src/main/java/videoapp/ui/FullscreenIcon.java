@@ -2,11 +2,13 @@ package videoapp.ui;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.geom.Path2D;
+
 /**
- * Simple fullscreen toggle icon. ENTER draws expand corners, EXIT draws collapse corners.
+ * Draws the fullscreen enter and exit icons.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 2.0
  */
 
 public class FullscreenIcon implements Icon {
@@ -29,53 +31,28 @@ public class FullscreenIcon implements Icon {
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.translate(x, y);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.translate(x + width / 2.0, y + height / 2.0);
             g2.setColor(color);
 
-            int pad = Math.max(2, Math.min(width, height) / 6);
-            int w = width - pad * 2;
-            int h = height - pad * 2;
-            int t = Math.max(2, Math.min(w, h) / 7);
-            int cx = pad + w / 2;
-            int cy = pad + h / 2;
-            int m = Math.min(w, h);
-            int head = Math.max(3, m / 6);
-
-            if (mode == Mode.ENTER) {
-                drawArrow(g2, cx, cy, pad + w - 1, pad + 1, t, head);
-                drawArrow(g2, cx, cy, pad + 1, pad + h - 1, t, head);
-            } else {
-                drawArrow(g2, pad + w - 1, pad + 1, cx, cy, t, head);
-                drawArrow(g2, pad + 1, pad + h - 1, cx, cy, t, head);
+            int size = Math.min(width, height);
+            double outer = size * 0.36;
+            double inner = size * 0.12;
+            double corner = mode == Mode.ENTER ? outer : inner;
+            double end = mode == Mode.ENTER ? inner : outer;
+            Path2D corners = new Path2D.Double();
+            for (int horizontal = -1; horizontal <= 1; horizontal += 2) {
+                for (int vertical = -1; vertical <= 1; vertical += 2) {
+                    corners.moveTo(horizontal * end, vertical * corner);
+                    corners.lineTo(horizontal * corner, vertical * corner);
+                    corners.lineTo(horizontal * corner, vertical * end);
+                }
             }
+            g2.setStroke(new BasicStroke(Math.max(1f, size / 9f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(corners);
         } finally {
             g2.dispose();
         }
-    }
-
-    private static void drawArrow(Graphics2D g2, int x1, int y1, int x2, int y2, int thickness, int headSize) {
-        Stroke old = g2.getStroke();
-        g2.setStroke(new BasicStroke(thickness, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-
-        double angle = Math.atan2(y2 - y1, x2 - x1);
-        int hx = (int) Math.round(x2 - headSize * Math.cos(angle));
-        int hy = (int) Math.round(y2 - headSize * Math.sin(angle));
-
-        g2.drawLine(x1, y1, hx, hy);
-
-        double sin = Math.sin(angle);
-        double cos = Math.cos(angle);
-        int wing = Math.max(2, headSize / 2);
-        int xA = (int) Math.round(hx + (-sin) * wing);
-        int yA = (int) Math.round(hy + (cos) * wing);
-        int xB = (int) Math.round(hx - (-sin) * wing);
-        int yB = (int) Math.round(hy - (cos) * wing);
-
-        int[] xs = { x2, xA, xB };
-        int[] ys = { y2, yA, yB };
-        g2.fillPolygon(xs, ys, 3);
-
-        g2.setStroke(old);
     }
 
     @Override

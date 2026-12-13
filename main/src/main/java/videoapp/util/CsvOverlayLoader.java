@@ -14,11 +14,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Loads overlay points from CSV files while keeping parsing logic isolated from UI concerns.
- * The loader is instantiable so callers can inject their own instance instead of relying on globals.
+ * Loads static and timed overlay points from CSV files.
  *
  * @author Glenn Anciado
- * @version 2.0
+ * @version 3.0
  */
 
 public class CsvOverlayLoader {
@@ -73,6 +72,7 @@ public class CsvOverlayLoader {
             if (!columns.hasTime()) {
                 return points;
             }
+            FrameColumns frameColumns = detectFrameColumns(header);
 
             String line;
             Double firstTimeSec = null;
@@ -104,13 +104,30 @@ public class CsvOverlayLoader {
                         continue;
                     }
                     long ms = Math.round(relSec * 1000.0);
-                    points.add(new TimedOverlayPoint(x, y, ms));
+                    points.add(readTimedPoint(parts, frameColumns, x, y, ms));
                 } catch (Exception ignore) {
                 }
             }
         } catch (Exception ignore) {
         }
         return points;
+    }
+
+    private TimedOverlayPoint readTimedPoint(String[] parts, FrameColumns columns, double x, double y, long ms) {
+        if (columns.hasRange(parts.length)) {
+            try {
+                long start = Long.parseLong(parts[columns.frameIdx()].trim());
+                long end = Long.parseLong(parts[columns.endFrameIdx()].trim());
+                if (start >= 0 && end >= start) {
+                    String id = columns.idIdx() >= 0 && columns.idIdx() < parts.length
+                            ? parts[columns.idIdx()].trim() : null;
+                    return new TimedOverlayPoint(x, y, ms, id, start, end);
+                }
+            } catch (NumberFormatException ignored) {
+                // The timestamp can still be used when a row has invalid frame indices.
+            }
+        }
+        return new TimedOverlayPoint(x, y, ms);
     }
 
     public Long suggestOffsetFromFrameIndex(File csv, double fps) {
@@ -150,11 +167,15 @@ public class CsvOverlayLoader {
                     if (!Double.isFinite(relSec)) {
                         continue;
                     }
+                    double frame = parse(parts[columns.frameIdx()]);
+                    if (!(frame >= 0 && Double.isFinite(frame))) {
+                        continue;
+                    }
+                    long frameIndex = Math.round(frame);
                     long csvMs = Math.round(relSec * 1000.0);
-                    csvMs += columns.durationAdjustment(parts);
-                    long frameIndex = Math.round(parse(parts[columns.frameIdx()]));
                     long expectedMs = Math.round((frameIndex * 1000.0) / fps);
-                    offsets.add(expectedMs - csvMs);
+                    // The renderer adds this offset to the video's position to get CSV time.
+                    offsets.add(csvMs - expectedMs);
                     rows++;
                 } catch (Exception ignore) {
                 }
@@ -203,19 +224,22 @@ public class CsvOverlayLoader {
     private FrameColumns detectFrameColumns(String[] cols) {
         int frameIdx = -1;
         int timeIdx = -1;
-        int durationIdx = -1;
+        int endFrameIdx = -1;
+        int idIdx = -1;
         for (int i = 0; i < cols.length; i++) {
             String name = cols[i].trim().toLowerCase(Locale.ROOT);
             if (frameIdx < 0 && (name.equals("start_frame_index") || name.equals("frame") ||
                     name.equals("start_frame") || name.equals("frame_index"))) {
                 frameIdx = i;
-            } else if (durationIdx < 0 && (name.equals("duration") || name.equals("duration_ms"))) {
-                durationIdx = i;
             } else if (timeIdx < 0 && isTimeName(name)) {
                 timeIdx = i;
+            } else if (name.equals("end_frame_index")) {
+                endFrameIdx = i;
+            } else if (name.equals("id")) {
+                idIdx = i;
             }
         }
-        return new FrameColumns(frameIdx, timeIdx, durationIdx);
+        return new FrameColumns(frameIdx, timeIdx, endFrameIdx, idIdx);
     }
 
     private double[] extractCoordinates(String[] parts, OverlayColumns columns) {
@@ -310,7 +334,7 @@ public class CsvOverlayLoader {
         }
     }
 
-    private record FrameColumns(int frameIdx, int timeIdx, int durationIdx) {
+    private record FrameColumns(int frameIdx, int timeIdx, int endFrameIdx, int idIdx) {
         boolean valid() {
             return frameIdx >= 0 && timeIdx >= 0;
         }
@@ -319,19 +343,8 @@ public class CsvOverlayLoader {
             return frameIdx >= 0 && timeIdx >= 0 && frameIdx < length && timeIdx < length;
         }
 
-        long durationAdjustment(String[] parts) {
-            if (durationIdx >= 0 && durationIdx < parts.length) {
-                try {
-                    double dur = Double.parseDouble(parts[durationIdx].trim());
-                    if (dur > 1000) {
-                        dur /= 1000.0;
-                    }
-                    return Math.round((dur * 1000.0) / 2.0);
-                } catch (Exception ignore) {
-                    return 0L;
-                }
-            }
-            return 0L;
+        boolean hasRange(int length) {
+            return frameIdx >= 0 && endFrameIdx >= 0 && frameIdx < length && endFrameIdx < length;
         }
     }
 }

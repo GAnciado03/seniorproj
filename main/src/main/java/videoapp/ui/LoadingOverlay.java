@@ -5,8 +5,7 @@ import java.awt.*;
 import java.awt.geom.Arc2D;
 
 /**
- * Simple spinner overlay that can be painted on top of the video surface
- * while the player is busy seeking.
+ * Draws a loading indicator over video content.
  *
  * @author Glenn Anciado
  * @version 1.0

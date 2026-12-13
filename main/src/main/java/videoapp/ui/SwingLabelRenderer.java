@@ -7,9 +7,7 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 
 /**
- * Simple {@link videoapp.core.VideoRenderer} that renders frames onto a
- * JLabel as an ImageIcon, and shows
- * status messages for stopped/error states.
+ * Renders video frames and status messages in a JLabel.
  *
  * @author Glenn Anciado
  * @version 1.0

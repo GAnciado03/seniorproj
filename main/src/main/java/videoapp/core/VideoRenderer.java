@@ -3,23 +3,22 @@ package videoapp.core;
 import java.awt.image.BufferedImage;
 
 /**
- * Abstraction for rendering video frames and UI messages. Implementations
- * decide how to display frames and react to lifecycle and progress events.
+ * Renders video frames and playback status.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 1.1
  */
 
 public interface VideoRenderer {
     void renderFrame(BufferedImage frame);
+
+    default void renderFrame(BufferedImage frame, long positionMs, long frameIndex) {
+        renderFrame(frame);
+    }
+
     void showMessage(String message);
     void onStopped();
 
-    /**
-     * Called when playback ends. Implementations can inspect whether the video
-     * reached the end (true) or was stopped manually/early (false). Default
-     * behavior delegates to {@link #onStopped()} for backward compatibility.
-     */
     default void onPlaybackFinished(boolean completedNaturally) {
         onStopped();
     }

@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Immutable container for overlay points and precomputed heatmap data loaded from CSV.
+ * Holds overlay points and heatmap data loaded from CSV.
  *
  * @author Glenn Anciado
  * @version 1.0

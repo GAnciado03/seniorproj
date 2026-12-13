@@ -4,8 +4,7 @@ import java.io.File;
 import java.util.prefs.Preferences;
 
 /**
- * Persists per-CSV overlay time offsets so datasets without frame indices
- * can be aligned once and auto-synced on subsequent loads.
+ * Stores per-CSV overlay time offsets.
  *
  * @author Glenn Anciado
  * @version 1.0

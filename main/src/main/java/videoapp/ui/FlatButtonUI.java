@@ -5,8 +5,7 @@ import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.*;
 
 /**
- * Lightweight button UI that simply fills the component with its background
- * color so dark-mode palettes render correctly regardless of platform LAF.
+ * Renders flat buttons using their configured colors.
  *
  * @author Glenn Anciado
  * @version 1.0

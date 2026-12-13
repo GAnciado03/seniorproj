@@ -1,0 +1,13 @@
+{
+    "version":"0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Run Video Player",
+            "request": "launch",
+            "mainClass": "videoapp.Driver",
+            "javaExec": "${env:JAVA_HOME}/bin/java.exe",
+            "vmArgs": "--enable-native-access=ALL-UNNAMED"
+        }
+    ]
+}

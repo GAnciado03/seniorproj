@@ -5,8 +5,7 @@ import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 
 /**
- * Lightweight, vector Play/Pause icon with fixed dimensions to
- * avoid layout changes when toggling states.
+ * Draws vector play and pause icons.
  *
  * @author Glenn Anciado
  * @version 1.0

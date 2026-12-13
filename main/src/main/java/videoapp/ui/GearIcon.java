@@ -3,25 +3,45 @@ package videoapp.ui;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
-import java.awt.AlphaComposite;
+import java.awt.geom.Rectangle2D;
 
 /**
- * Simple vector gear icon for settings.
+ * Draws the settings gear icon.
  *
  * @author Glenn Anciado
- * @version 2.0
+ * @version 3.0
  */
 
 public class GearIcon implements Icon {
     private final int width;
     private final int height;
     private final Color color;
+    private final Shape gear;
 
     public GearIcon(int width, int height, Color color) {
         this.width = Math.max(8, width);
         this.height = Math.max(8, height);
         this.color = color == null ? new Color(100, 100, 100) : color;
+        this.gear = createGear(Math.min(this.width, this.height));
+    }
+
+    private static Shape createGear(double size) {
+        double outerRadius = size * 0.42;
+        double bodyRadius = outerRadius * 0.72;
+        double holeRadius = outerRadius * 0.38;
+        double toothWidth = outerRadius * 0.46;
+        double toothStart = bodyRadius - toothWidth / 2;
+
+        Area shape = new Area(new Ellipse2D.Double(-bodyRadius, -bodyRadius, bodyRadius * 2, bodyRadius * 2));
+        Rectangle2D tooth = new Rectangle2D.Double(toothStart, -toothWidth / 2, outerRadius - toothStart, toothWidth);
+        for (int i = 0; i < 8; i++) {
+            AffineTransform rotation = AffineTransform.getRotateInstance(i * Math.PI / 4);
+            shape.add(new Area(rotation.createTransformedShape(tooth)));
+        }
+        shape.subtract(new Area(new Ellipse2D.Double(-holeRadius, -holeRadius, holeRadius * 2, holeRadius * 2)));
+        return shape;
     }
 
     @Override
@@ -29,35 +49,9 @@ public class GearIcon implements Icon {
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.translate(x, y);
+            g2.translate(x + width / 2.0, y + height / 2.0);
             g2.setColor(color);
-
-            int pad = Math.max(1, Math.min(width, height) / 8);
-            int w = width - pad * 2;
-            int h = height - pad * 2;
-            int r = Math.min(w, h) / 2;
-            int cx = pad + w / 2;
-            int cy = pad + h / 2;
-
-            int teeth = 8;
-            int toothW = Math.max(2, r / 3);
-            int toothL = Math.max(3, r / 2);
-            for (int i = 0; i < teeth; i++) {
-                double angle = (Math.PI * 2 * i) / teeth;
-                AffineTransform old = g2.getTransform();
-                g2.translate(cx, cy);
-                g2.rotate(angle);
-                g2.fillRoundRect(r - toothL, -toothW / 2, toothL, toothW, toothW, toothW);
-                g2.setTransform(old);
-            }
-
-            g2.fillOval(cx - r + toothW / 3, cy - r + toothW / 3, (r - toothW / 3) * 2, (r - toothW / 3) * 2);
-
-            g2.setComposite(AlphaComposite.Clear);
-            int holeR = Math.max(2, r / 2);
-            Shape hole = new Ellipse2D.Float(cx - holeR, cy - holeR, holeR * 2f, holeR * 2f);
-            g2.fill(hole);
-            g2.setComposite(AlphaComposite.SrcOver);
+            g2.fill(gear);
         } finally {
             g2.dispose();
         }

@@ -4,8 +4,7 @@ import javax.swing.*;
 import java.awt.*;
 
 /**
- * Utility for entering, exiting, and toggling fullscreen mode on a
- * JFrame, preserving and restoring prior window state.
+ * Enters and exits fullscreen mode while preserving window state.
  *
  * @author Glenn Anciado
  * @version 1.0

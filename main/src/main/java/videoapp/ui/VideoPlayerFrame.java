@@ -11,6 +11,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.Insets;
 import java.io.File;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -19,11 +20,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 /**
- * Application entry point that initializes OpenCV, applies the system
- * look and feel, and displays the main video player window.
+ * Creates and manages the main video player window.
  *
  * @author Glenn Anciado
- * @version 2.0
+ * @version 3.3
  */
 
 public class VideoPlayerFrame extends JFrame{
@@ -43,6 +43,7 @@ public class VideoPlayerFrame extends JFrame{
     private final JPanel controlsPanel;
     private final JPanel southPanel;
     private final JButton loadButton;
+    private final JLabel videoNameLabel;
     private final ThemeController themeController;
     private final Dimension defaultWindowSize;
     private final ExecutorService overlayLoaderExecutor;
@@ -108,6 +109,8 @@ public class VideoPlayerFrame extends JFrame{
         this.loadButton.setOpaque(true);
         this.loadButton.setContentAreaFilled(true);
         this.loadButton.setUI(FlatButtonUI.get());
+        this.videoNameLabel = new JLabel("No video loaded");
+        this.videoNameLabel.putClientProperty("html.disable", Boolean.TRUE);
         this.controlsPanel = buildControlsPanel(this.loadButton);
         this.progressBar = new ProgressBar();
         this.southPanel = buildSouthPanel(this.controlsPanel, this.progressBar);
@@ -125,7 +128,8 @@ public class VideoPlayerFrame extends JFrame{
                 this.progressBar,
                 this.controlsPanel,
                 this.southPanel,
-                this.loadButton
+                this.loadButton,
+                this.videoNameLabel
         );
 
         add(this.videoPanel, BorderLayout.CENTER);
@@ -186,8 +190,10 @@ public class VideoPlayerFrame extends JFrame{
     }
 
     private JPanel buildControlsPanel(JButton loadBtn) {
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        controls.add(loadBtn);
+        JPanel controls = new JPanel(new BorderLayout(12, 0));
+        controls.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+        controls.add(loadBtn, BorderLayout.WEST);
+        controls.add(this.videoNameLabel, BorderLayout.CENTER);
         controls.setOpaque(true);
         return controls;
     }
@@ -225,35 +231,49 @@ public class VideoPlayerFrame extends JFrame{
 
     private void handleLoadCsvAndVideo(FullscreenManager.State[] fsState,
                                        VideoChooseHandler chooserHandler) {
-        File csvFile = this.csvImporter.chooseCsvFile();
-        if (csvFile == null) {
-            return;
-        }
-        SwingUtilities.invokeLater(this.videoPanel::hideHeatmapOverlay);
-        this.videoPanel.showLoadingIndicator();
-        this.overlayLoaderExecutor.submit(() -> {
-            try {
-                OverlayPayload payload = this.csvImporter.loadOverlayPayload(
-                        csvFile,
-                        this.videoPanel.heatmapRows(),
-                        this.videoPanel.heatmapCols()
-                );
-                SwingUtilities.invokeLater(() -> {
-                    this.csvImporter.applyOverlayPayload(payload);
-                    this.videoPanel.hideLoadingIndicator();
-                    this.videoPanel.hideHeatmapOverlay();
-                });
-            } catch (Exception ex) {
-                SwingUtilities.invokeLater(() -> {
-                    this.videoPanel.hideLoadingIndicator();
-                    JOptionPane.showMessageDialog(this,
-                            "Failed to import CSV: " + ex.getMessage(),
-                            "CSV Import Error",
-                            JOptionPane.ERROR_MESSAGE);
-                });
+        this.loadButton.setEnabled(false);
+        try {
+            File csvFile = this.csvImporter.chooseCsvFile();
+            if (csvFile == null || !isDisplayable()) {
+                this.loadButton.setEnabled(true);
+                return;
             }
-        });
+            this.videoPanel.showLoadingIndicator();
+            CompletableFuture.supplyAsync(() -> this.csvImporter.loadOverlayPayload(
+                    csvFile, this.videoPanel.heatmapRows(), this.videoPanel.heatmapCols()), this.overlayLoaderExecutor)
+                    .whenComplete((payload, error) -> SwingUtilities.invokeLater(() ->
+                            finishCsvImport(payload, error, fsState, chooserHandler)));
+        } catch (RuntimeException e) {
+            this.videoPanel.hideLoadingIndicator();
+            this.loadButton.setEnabled(true);
+            throw e;
+        }
+    }
 
+    private void finishCsvImport(OverlayPayload payload, Throwable error, FullscreenManager.State[] fsState,
+                                 VideoChooseHandler chooserHandler) {
+        this.videoPanel.hideLoadingIndicator();
+        try {
+            if (!isDisplayable()) {
+                return;
+            }
+            if (error != null) {
+                JOptionPane.showMessageDialog(this, "Failed to import CSV: " + error.getMessage(),
+                        "CSV Import Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            int response = JOptionPane.showConfirmDialog(this, payload.message(), "CSV Imported",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE);
+            if (response == JOptionPane.OK_OPTION && isDisplayable()) {
+                loadVideoWithOverlay(payload, fsState, chooserHandler);
+            }
+        } finally {
+            this.loadButton.setEnabled(true);
+        }
+    }
+
+    private void loadVideoWithOverlay(OverlayPayload payload, FullscreenManager.State[] fsState,
+                                      VideoChooseHandler chooserHandler) {
         boolean wasFullscreen = fsState[0] != null;
         if (wasFullscreen) {
             this.fsMgr.exit(this, fsState[0]);
@@ -261,16 +281,32 @@ public class VideoPlayerFrame extends JFrame{
             restoreDefaultSize();
         }
 
-        File startDir = csvFile.getParentFile();
-        chooserHandler.chooseToPlay(startDir);
-        startOrRestart(this.resizeDebounce);
-
-        this.player.pause();
-        if (wasFullscreen) {
-            fsState[0] = this.fsMgr.enter(this);
+        try {
+            File videoFile = chooserHandler.chooseVideoFile(payload.source().getParentFile());
+            if (videoFile == null || !isDisplayable()) {
+                return;
+            }
+            if (!this.player.playPaused(videoFile.getAbsolutePath())) {
+                setLoadedVideo(null);
+                JOptionPane.showMessageDialog(this, "Failed to open video: " + videoFile.getName(),
+                        "Video Open Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            setLoadedVideo(videoFile);
+            this.csvImporter.applyOverlayPayload(payload);
+            this.videoPanel.hideHeatmapOverlay();
+            startOrRestart(this.resizeDebounce);
+            this.progressBar.setPlayState(false);
+        } finally {
+            if (wasFullscreen && isDisplayable()) {
+                fsState[0] = this.fsMgr.enter(this);
+            }
         }
+    }
 
-        SwingUtilities.invokeLater(() -> this.progressBar.setPlayState(false));
+    private void setLoadedVideo(File videoFile) {
+        this.videoNameLabel.setText(videoFile == null ? "No video loaded" : videoFile.getName());
+        this.videoNameLabel.setToolTipText(videoFile == null ? null : videoFile.getAbsolutePath());
     }
 
     private void configureProgressUpdates(AtomicLong lastDurationMs) {
@@ -300,6 +336,12 @@ public class VideoPlayerFrame extends JFrame{
         });
 
         AtomicReference<Long> pendingSeekMs = new AtomicReference<>(-1L);
+        Timer seekPreview = new Timer(60, e -> {
+            long target = pendingSeekMs.getAndSet(-1L);
+            if (target >= 0) {
+                this.player.seekMs(target);
+            }
+        });
         this.progressBar.setProgressFraction(pct -> {
             long dur = lastDurationMs.get();
             if (dur <= 0) {
@@ -307,17 +349,21 @@ public class VideoPlayerFrame extends JFrame{
             }
             long seek = Math.round(dur * (pct / 1000.0));
             pendingSeekMs.set(Math.max(0, Math.min(seek, dur)));
+            if (!seekPreview.isRunning()) {
+                seekPreview.start();
+            }
         });
 
         this.progressBar.setOnSeekStart(this.videoPanel::requestSeekLoadingIndicator);
-        this.progressBar.setOnSeekEnd(() -> SwingUtilities.invokeLater(() -> {
+        this.progressBar.setOnSeekEnd(() -> {
+            seekPreview.stop();
             this.videoPanel.requestSeekLoadingIndicator();
             long dur = lastDurationMs.get();
             long target = pendingSeekMs.getAndSet(-1L);
             if (dur > 0 && target >= 0) {
                 this.player.seekMs(Math.max(0, Math.min(target, dur)));
             }
-        }));
+        });
 
         this.progressBar.setOnSettings(() -> openSettingsMenu(currentSpeed, decodePercent, lockedW, lockedH));
         this.progressBar.setFullscreen(false);

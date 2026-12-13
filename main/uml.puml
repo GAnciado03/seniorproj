@@ -1,0 +1,497 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+package "videoapp" {
+  class Driver {
+    +{static} main(String[]): void
+  }
+}
+
+package "videoapp.core" {
+  interface VideoRenderer {
+    +renderFrame(BufferedImage)
+    +showMessage(String)
+    +onStopped()
+    +onPlaybackFinished(boolean)
+    +onProgress(long,long)
+  }
+
+  interface ProgressListener {
+    +onProgress(long,long)
+  }
+
+  class VideoPlayer {
+    -PlaybackThread thread
+    -VideoSource capture
+    -boolean paused
+    -final VideoRenderer renderer
+    -final PlaybackConfig config
+    -ProgressListener progressListener
+    -String currentSourcePath
+    +VideoPlayer(VideoRenderer)
+    +play(String): boolean
+    +stop(): void
+    +pause(): void
+    +resume(): void
+    +togglePause(): void
+    +isPaused(): boolean
+    +setTargetSize(int,int): void
+    +seekMs(long): void
+    +setSpeed(double): void
+    +setResolution(int,int): void
+    +durationMs(): long
+    +positionMs(): long
+    +fps(): double
+    +setProgressListener(ProgressListener): void
+    +sourceWidth(): int
+    +sourceHeight(): int
+  }
+
+  class PlaybackThread {
+    -final VideoSource source
+    -final VideoRenderer renderer
+    -final PlaybackConfig config
+    -final ProgressListener progressListener
+    -final ExecutorService frameConvertExecutor
+    -final Object pauseLock
+    -volatile boolean playing
+    -volatile boolean stopRequested
+    -volatile boolean paused
+    -long pendingSeekMs
+    +PlaybackThread(VideoSource,VideoRenderer,PlaybackConfig,ProgressListener)
+    +requestStop(): void
+    +setPaused(boolean): void
+    +requestSeekMs(long): void
+    +run(): void
+    -drainPendingSeek(long,Deque<FrameJob>): boolean
+    -clearJobs(Deque<FrameJob>): void
+    -applyTargetResolution(BufferedImage): BufferedImage
+  }
+
+  class VideoSource {
+    -VideoCapture capture
+    +open(String): boolean
+    +grab(): boolean
+    +retrieve(Mat): boolean
+    +read(Mat): boolean
+    +fps(): double
+    +frameCount(): long
+    +positionMs(): long
+    +durationMs(): long
+    +seekMs(long): boolean
+    +width(): int
+    +height(): int
+    +close(): void
+  }
+
+  class PlaybackConfig {
+    +{volatile} double speed
+    +{volatile} int targetWidth
+    +{volatile} int targetHeight
+  }
+}
+
+package "videoapp.ui" {
+  interface CsvChooserDelegate {
+    +configure(JFileChooser)
+    +initialDirectory(): File
+    +rememberSelection(File)
+  }
+
+  class DefaultCsvChooserDelegate {
+    +configure(JFileChooser): void
+    +initialDirectory(): File
+    +rememberSelection(File): void
+  }
+
+  class VideoPlayerFrame {
+    -{static} int MIN_W
+    -{static} int MAX_W
+    -{static} int MIN_H
+    -{static} int MAX_H
+    -final VideoPanelRenderer videoPanel
+    -final VideoPlayer player
+    -final FullscreenManager fsMgr
+    -final CsvChooserDelegate csvChooserDelegate
+    -final Function<File,Long> overlayOffsetProvider
+    -final CsvOverlayImporter csvImporter
+    -final Timer resizeDebounce
+    -final ProgressBar progressBar
+    -final JPanel controlsPanel
+    -final JPanel southPanel
+    -final JButton loadButton
+    -final ThemeController themeController
+    -final Dimension defaultWindowSize
+    -final ExecutorService overlayLoaderExecutor
+    +VideoPlayerFrame()
+    +VideoPlayerFrame(VideoPanelRenderer,VideoPlayer,FullscreenManager)
+    +VideoPlayerFrame(VideoPanelRenderer,VideoPlayer,FullscreenManager,CsvOverlayLoader)
+    +VideoPlayerFrame(VideoPanelRenderer,VideoPlayer,FullscreenManager,CsvOverlayLoader,CsvChooserDelegate,Function<File,Long>)
+    +dispose(): void
+    -buildControlsPanel(JButton): JPanel
+    -buildSouthPanel(JPanel,ProgressBar): JPanel
+    -createResizeDebounce(AtomicInteger,AtomicInteger,AtomicInteger): Timer
+    -wireLoadButton(JButton,FullscreenManager.State[],VideoChooseHandler): void
+    -handleLoadCsvAndVideo(FullscreenManager.State[],VideoChooseHandler): void
+    -configureProgressUpdates(AtomicLong): void
+    -configureProgressInteractions(AtomicLong,AtomicInteger,AtomicInteger,AtomicInteger,AtomicReference<Double>,Timer,FullscreenManager.State[]): void
+    -openSettingsMenu(AtomicReference<Double>,AtomicInteger,AtomicInteger,AtomicInteger): void
+    -resolveTargetSize(AtomicInteger,AtomicInteger,int): int[]
+    -effectiveSourceWidth(): int
+    -effectiveSourceHeight(): int
+    -toggleFullscreen(FullscreenManager.State[],ProgressBar): void
+    -restoreDefaultSize(): void
+    -isMaximized(): boolean
+  }
+
+  class VideoPanelRenderer {
+    +enum ScalingMode { FIT, FILL, STRETCH, AUTO }
+    -final AtomicBoolean packPending
+    -volatile BufferedImage frame
+    -volatile ScalingMode mode
+    -final OverlayRenderer overlayRenderer
+    -final HeatmapOverlay heatmap
+    -final LoadingOverlay loadingOverlay
+    -final Timer seekSpinnerDelay
+    +VideoPanelRenderer()
+    +setMode(ScalingMode): void
+    +setSurfaceBackground(Color): void
+    +requestPackOnNextFrame(): void
+    +renderFrame(BufferedImage): void
+    +showMessage(String): void
+    +onStopped(): void
+    +onPlaybackFinished(boolean): void
+    +setOverlayPoints(List<OverlayPoint>): void
+    +setTimedOverlayPoints(List<TimedOverlayPoint>): void
+    +setOverlayTimeOffsetMs(long): void
+    +getOverlayTimeOffsetMs(): long
+    +setTimedOverlayAnchorIndex(int): void
+    +hasTimedOverlayPoints(): boolean
+    +getTimedOverlayRowTimeMs(int): Long
+    +onProgress(long,long): void
+    +resetDensityVisuals(): void
+    +showLoadingIndicator(): void
+    +requestSeekLoadingIndicator(): void
+    +hideLoadingIndicator(): void
+    +applyOverlayPayload(OverlayPayload): void
+    +hideHeatmapOverlay(): void
+  }
+
+  class ProgressBar {
+    -JButton settings
+    -JButton fullscreen
+    -JButton play
+    -JSlider progress
+    -JLabel time
+    -JPanel leftPanel
+    -JPanel centerPanel
+    -JPanel rightPanel
+    -boolean dragging
+    -boolean scrubbing
+    -boolean playing
+    -boolean fullscreenOn
+    -ThemePalette theme
+    -Runnable onPlay
+    -Runnable onSettings
+    -Runnable onToggleFullscreen
+    -Consumer<Integer> progressFraction
+    -Runnable onSeekStart
+    -Runnable onSeekEnd
+    +ProgressBar()
+    +applyTheme(ThemePalette): void
+    +setOnPlay(Runnable): void
+    +setProgressFraction(Consumer<Integer>): void
+    +setOnSeekStart(Runnable): void
+    +setOnSeekEnd(Runnable): void
+    +setProgress(long,long): void
+    +reset(): void
+    +setPlayState(boolean): void
+    +setOnSettings(Runnable): void
+    +setOnToggleFullscreen(Runnable): void
+    +setFullscreen(boolean): void
+    +showSettingsMenu(JPopupMenu): void
+  }
+
+  class CsvOverlayImporter {
+    -final Component parent
+    -final VideoPanelRenderer videoPanel
+    -final VideoPlayer player
+    -final CsvOverlayLoader overlayLoader
+    -final Function<File,Long> overlayOffsetProvider
+    -final CsvChooserDelegate chooserDelegate
+    +CsvOverlayImporter(Component,VideoPanelRenderer,VideoPlayer,CsvOverlayLoader,Function<File,Long>,CsvChooserDelegate)
+    +File chooseCsvFile()
+    +OverlayPayload loadOverlayPayload(File,int,int)
+    +applyOverlayPayload(OverlayPayload): void
+    -File promptForCsv()
+  }
+
+  class OverlayRenderer {
+    -List<OverlayPoint> overlayPoints
+    -List<TimedOverlayPoint> timedOverlayPoints
+    -long overlayTimeOffsetMs
+    -long currentPosMs
+    +setOverlayPoints(List<OverlayPoint>): void
+    +setTimedOverlayPoints(List<TimedOverlayPoint>): void
+    +setOverlayTimeOffsetMs(long): void
+    +getOverlayTimeOffsetMs(): long
+    +setTimedOverlayAnchorIndex(int): void
+    +hasTimedOverlayPoints(): boolean
+    +getTimedOverlayRowTimeMs(int): Long
+    +onProgress(long): void
+    +clear(): void
+    +snapshotForHeatmap(): List<OverlayPoint>
+    +paint(Graphics2D,VideoDrawArea): void
+  }
+
+  class HeatmapOverlay {
+    -int rows
+    -int cols
+    -int[][] grid
+    -int maxCount
+    -boolean heatmapVisible
+    +HeatmapOverlay(int,int)
+    +rebuild(List<OverlayPoint>): void
+    +resetVisuals(): void
+    +applySnapshot(int[][],int): void
+    +onPlaybackStopped(): void
+    +paintHeatmap(Graphics2D,Rectangle): void
+  }
+
+  class LoadingOverlay {
+    -Runnable repaintCallback
+    -Timer timer
+    -volatile boolean active
+    -volatile int angle
+    +LoadingOverlay(Runnable)
+    +show(): void
+    +hide(): void
+    +isActive(): boolean
+    +paint(Graphics2D,Rectangle): void
+  }
+
+  class ThemeController {
+    -final JFrame frame
+    -final VideoPanelRenderer videoPanel
+    -final ProgressBar progressBar
+    -final JPanel controlsPanel
+    -final JPanel southPanel
+    -final JButton loadButton
+    -final AppPrefs prefs
+    -ThemePalette palette
+    -boolean darkModeEnabled
+    +ThemeController(JFrame,VideoPanelRenderer,ProgressBar,JPanel,JPanel,JButton)
+    +applyStoredPreference(): void
+    +isDarkModeEnabled(): boolean
+    +setDarkMode(boolean): void
+    +palette(): ThemePalette
+    -applyPalette(): void
+  }
+
+  class ThemePalette {
+    +windowBackground(): Color
+    +surfaceBackground(): Color
+    +videoBackground(): Color
+    +panelBackground(): Color
+    +controlBackground(): Color
+    +controlForeground(): Color
+    +borderColor(): Color
+    +textColor(): Color
+    +iconColor(): Color
+    +accentColor(): Color
+    +isDark(): boolean
+    +{static} of(boolean): ThemePalette
+  }
+
+  class FullscreenManager {
+    +enter(JFrame): State
+    +exit(JFrame,State): void
+    +toggle(JFrame,State): State
+  }
+
+  class "FullscreenManager.State" as FullscreenManagerState {
+    +Rectangle prevBounds
+    +int prevExtendedState
+  }
+
+  class VideoChooseHandler {
+    -final JFrame parentFrame
+    -final VideoPlayer player
+    +VideoChooseHandler(JFrame,VideoPlayer)
+    +chooseToPlay(): boolean
+    +chooseToPlay(File): boolean
+  }
+
+  class SettingsMenu {
+    +SettingsMenu(double,int,DoubleConsumer,IntConsumer,BiConsumer<Integer,Integer>,int,int,int,int,boolean,Consumer<Boolean>)
+  }
+
+  class OverlayPayload {
+    +File source()
+    +List<OverlayPoint> staticPoints()
+    +List<TimedOverlayPoint> timedPoints()
+    +int[][] heatmapGrid()
+    +int heatmapMaxCount()
+    +boolean timed()
+    +String message()
+    +{static} OverlayPayload staticPayload(File,List<OverlayPoint>,int[][],int,String)
+    +{static} OverlayPayload timedPayload(File,List<TimedOverlayPoint>,int[][],int,String)
+  }
+
+  class OverlayPoint {
+    +final double xNorm
+    +final double yNorm
+    +OverlayPoint(double,double)
+  }
+
+  class TimedOverlayPoint {
+    +final long timeMs
+    +TimedOverlayPoint(double,double,long)
+  }
+
+  class VideoDrawArea {
+    +int x()
+    +int y()
+    +int width()
+    +int height()
+  }
+
+  class FlatButtonUI
+  class PlaybackSettings <<singleton>> {
+    -{static} PlaybackSettings INSTANCE
+    -volatile double speed
+    -volatile int decodePercent
+    -CopyOnWriteArrayList<BiConsumer<Double,Integer>> listeners
+    +{static} PlaybackSettings get()
+    +speed(): double
+    +decodePercent(): int
+    +setSpeed(double): void
+    +setDecodePercent(int): void
+  }
+  class FullscreenIcon
+  class PlayPauseIcon
+  class GearIcon
+  class SwingLabelRenderer
+}
+
+package "videoapp.util" {
+  class CsvOverlayLoader {
+    +List<OverlayPoint> load(File)
+    +List<TimedOverlayPoint> loadTimed(File)
+    +Long suggestOffsetFromFrameIndex(File,double)
+  }
+
+  class OverlayOffsetStore {
+    +{static} Long get(File)
+    +{static} void put(File,long)
+  }
+
+  class ChooserUtils {
+    +{static} File initialVideoDir()
+    +{static} File initialCsvDir()
+    +{static} void rememberVideoSelection(File)
+    +{static} void rememberCsvSelection(File)
+    +{static} void applyCsvFilter(JFileChooser)
+  }
+
+  class AppPrefs <<singleton>> {
+    +{static} AppPrefs get()
+    +File getLastDir(String)
+    +void rememberDir(String,File)
+    +boolean isDarkMode()
+    +void setDarkMode(boolean)
+  }
+
+  class FrameConverter {
+    +{static} BufferedImage matToBufferedImage(Mat)
+  }
+
+  class ProjectPaths {
+    +{static} File repoRoot()
+    +{static} File sampleVideosDir()
+    +{static} File testDataDir()
+    +{static} File legacyRepoRoot()
+    +{static} File legacyTestDataDir()
+    +{static} File firstExisting(File...)
+  }
+
+  class OpenCvHelpers {
+    +{static} void load()
+  }
+}
+
+' ==== Relationships ====
+Driver --> VideoPlayerFrame
+
+VideoPlayerFrame *-- VideoPanelRenderer
+VideoPlayerFrame *-- VideoPlayer
+VideoPlayerFrame *-- FullscreenManager
+VideoPlayerFrame *-- CsvOverlayImporter
+VideoPlayerFrame *-- ProgressBar
+VideoPlayerFrame *-- ThemeController
+VideoPlayerFrame ..> SettingsMenu
+VideoPlayerFrame ..> VideoChooseHandler
+
+VideoPanelRenderer ..|> VideoRenderer
+VideoPanelRenderer *-- OverlayRenderer
+VideoPanelRenderer *-- HeatmapOverlay
+VideoPanelRenderer *-- LoadingOverlay
+VideoPanelRenderer ..> OverlayPayload
+
+VideoPlayer --> PlaybackThread
+VideoPlayer --> VideoSource
+VideoPlayer --> PlaybackConfig
+VideoPlayer --> VideoRenderer
+VideoPlayer --> ProgressListener
+
+PlaybackThread --> VideoSource
+PlaybackThread --> VideoRenderer
+PlaybackThread --> PlaybackConfig
+PlaybackThread --> ProgressListener
+PlaybackThread ..> FrameConverter
+
+CsvOverlayImporter *-- CsvOverlayLoader
+CsvOverlayImporter *-- VideoPanelRenderer
+CsvOverlayImporter *-- VideoPlayer
+CsvOverlayImporter *-- CsvChooserDelegate
+CsvOverlayImporter ..> OverlayOffsetStore
+CsvOverlayImporter ..> OverlayPayload
+
+CsvOverlayLoader ..> OverlayPoint
+CsvOverlayLoader ..> TimedOverlayPoint
+CsvOverlayLoader ..> OverlayPayload
+
+DefaultCsvChooserDelegate ..|> CsvChooserDelegate
+DefaultCsvChooserDelegate ..> ChooserUtils
+
+ProgressBar ..> VideoPlayerFrame : callbacks
+ProgressBar ..> PlayPauseIcon
+ProgressBar ..> GearIcon
+ProgressBar ..> FullscreenIcon
+ProgressBar ..> ThemePalette
+
+ThemeController *-- ThemePalette
+ThemeController ..> FlatButtonUI
+ThemeController ..> AppPrefs
+ProgressBar ..> FlatButtonUI
+
+OverlayRenderer ..> OverlayPoint
+OverlayRenderer ..> TimedOverlayPoint
+OverlayRenderer ..> VideoDrawArea
+
+FullscreenManager ..> VideoPlayerFrame
+FullscreenManager ..> FullscreenManagerState
+VideoChooseHandler ..> VideoPlayer
+VideoChooseHandler ..> ChooserUtils
+
+ChooserUtils ..> AppPrefs
+ChooserUtils ..> ProjectPaths
+
+OverlayOffsetStore ..> Preferences
+AppPrefs ..> Preferences
+
+OpenCvHelpers ..> "OpenCV (nu.pattern loader)"
+FrameConverter ..> "Imgproc/Mat"
+
+@enduml

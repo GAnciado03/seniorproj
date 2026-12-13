@@ -5,8 +5,7 @@ import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 /**
- * Computes and renders a translucent heatmap showing the density of overlay
- * points on the video surface.
+ * Builds and draws an overlay density heatmap.
  *
  * @author Glenn Anciado
  * @version 2.0

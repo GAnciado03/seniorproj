@@ -2,7 +2,7 @@ package videoapp.util;
 
 import java.io.File;
 
-/** Utility methods for project-relative directories (DRY helper).
+/** Locates project-relative directories.
  *
  * @author Glenn Anciado
  * @version 1.0

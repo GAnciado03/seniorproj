@@ -11,8 +11,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 /**
- * Application entry point that initializes OpenCV, applies the system
- * look and feel, and displays the main video player window.
+ * Starts OpenCV and displays the video player window.
  *
  * @author Glenn Anciado
  * @version 2.0

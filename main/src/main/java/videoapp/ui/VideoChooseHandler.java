@@ -7,11 +7,10 @@ import java.io.File;
 import static videoapp.util.ChooserUtils.*;
 
 /**
- * Helper to open a file chooser dialog and instruct the
- * VideoPlayer to play the selected file.
+ * Selects a video file and starts playback.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 1.1
  */
 
 public class VideoChooseHandler {
@@ -28,17 +27,20 @@ public class VideoChooseHandler {
     }
 
     public boolean chooseToPlay(File startDir) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Choose a video file.");
-        File initial = (startDir != null) ? startDir : initialVideoDir();
-        if (initial != null) chooser.setCurrentDirectory(initial);
-        int result = chooser.showOpenDialog(parentFrame);
-        if(result == JFileChooser.APPROVE_OPTION){
-            File file = chooser.getSelectedFile();
-            rememberVideoSelection(file);
-            player.play(file.getAbsolutePath());
-            return true;
+        File file = chooseVideoFile(startDir);
+        if (file == null) {
+            return false;
         }
-        return false;
+        player.play(file.getAbsolutePath());
+        return true;
+    }
+
+    File chooseVideoFile(File startDir) {
+        File initial = (startDir != null) ? startDir : initialVideoDir();
+        File file = chooseNativeFile(parentFrame, "Choose a video file.", initial, null);
+        if (file != null) {
+            rememberVideoSelection(file);
+        }
+        return file;
     }
 }

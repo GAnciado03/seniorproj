@@ -3,8 +3,7 @@ package videoapp.ui;
 import java.awt.Color;
 
 /**
- * Encapsulates a light and dark theme. Implemented as an enum so each preset is
- * a singleton and can be reused anywhere without reallocation.
+ * Defines light and dark interface palettes.
  *
  * @author Glenn Anciado
  * @version 1.0

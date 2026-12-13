@@ -7,9 +7,7 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 
 /**
- * Utilities to convert OpenCV Mat frames into
- * Java BufferedImages instances, handling common
- * channel formats and color conversions.
+ * Converts OpenCV frames to BufferedImage instances.
  *
  * @author Glenn Anciado
  * @version 1.0

@@ -4,8 +4,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 
 /**
- * Singleton for globally accessible playback settings such as speed and
- * decode percentage, with listener notifications on change.
+ * Stores shared playback settings and notifies listeners of changes.
  *
  * @author Glenn Anciado
  * @version 1.0

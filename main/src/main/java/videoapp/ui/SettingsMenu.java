@@ -4,10 +4,7 @@ import javax.swing.*;
 import java.util.function.*;
 
 /**
- * Context menu for runtime playback settings such as speed and effective
- * resolution (via decode percentage) relative to the source video size.
- * Adds check indicators for current speed and resolution and provides
- * overlay sync tools (offset and anchor row).
+ * Provides playback and overlay synchronization settings.
  *
  * @author Glenn Anciado
  * @version 2.0
