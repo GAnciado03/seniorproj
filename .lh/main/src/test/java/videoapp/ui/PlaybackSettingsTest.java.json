@@ -1,0 +1,22 @@
+{
+    "sourceFile": "main/src/test/java/videoapp/ui/PlaybackSettingsTest.java",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1797347267041,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1797347759055,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -10,9 +10,9 @@\n \r\n /**\r\n  * Verifies playback settings listener registration, notification, and removal.\r\n  *\r\n- * Run from the repository root with\r\n+ * <p>Run from the repository root with\r\n  * {@code mvn -f main/pom.xml -Dtest=PlaybackSettingsTest test}.\r\n  *\r\n  * @author Glenn Anciado\r\n  * @version 1.0\r\n"
+                }
+            ],
+            "date": 1797347267041,
+            "name": "Commit-0",
+            "content": "package videoapp.ui;\r\n\r\nimport org.junit.jupiter.api.Test;\r\n\r\nimport java.util.ArrayList;\r\nimport java.util.List;\r\nimport java.util.function.BiConsumer;\r\n\r\nimport static org.junit.jupiter.api.Assertions.assertEquals;\r\n\r\n/**\r\n * Verifies playback settings listener registration, notification, and removal.\r\n *\r\n * Run with \r\n * 'mvn -f main\\pom.xml -Dtest=PlaybackSettingsTest test'\r\n *\r\n * @author Glenn Anciado\r\n * @version 1.0\r\n */\r\nclass PlaybackSettingsTest {\r\n    // Verifies duplicate listener registration is ignored and removed listeners stop receiving updates.\r\n    @Test\r\n    void notifiesRegisteredListenersOnceAndStopsAfterRemoval() {\r\n        PlaybackSettings settings = PlaybackSettings.get();\r\n        double previousSpeed = settings.speed();\r\n        int previousDecodePercent = settings.decodePercent();\r\n        List<String> updates = new ArrayList<>();\r\n        BiConsumer<Double, Integer> listener = (speed, percent) -> updates.add(speed + \":\" + percent);\r\n        settings.addListener(listener);\r\n        settings.addListener(listener);\r\n\r\n        try {\r\n            settings.setSpeed(2.0);\r\n            assertEquals(1, updates.size());\r\n\r\n            settings.removeListener(listener);\r\n            settings.setSpeed(1.5);\r\n            assertEquals(1, updates.size());\r\n        } finally {\r\n            settings.removeListener(listener);\r\n            settings.setSpeed(previousSpeed);\r\n            settings.setDecodePercent(previousDecodePercent);\r\n        }\r\n    }\r\n}\r\n"
+        }
+    ]
+}

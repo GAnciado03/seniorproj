@@ -161,7 +161,6 @@ public final class OverlayRenderer {
             }
         }
 
-        // If ranges meet on the same frame, use the fixation that started most recently.
         for (int i = lo - 1; i >= 0; i--) {
             TimedOverlayPoint point = fixations.get(i);
             if (frameIndex <= point.endFrame) {

@@ -1,0 +1,30 @@
+{
+    "sourceFile": "main/src/test/java/videoapp/core/VideoSourceTest.java",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 3,
+            "patches": [
+                {
+                    "date": 1797347230536,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1797347578731,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -8,10 +8,10 @@\n \r\n /**\r\n  * Verifies frame-index calculations and boundary handling used by video seeking.\r\n  *\r\n- * Run with\r\n- * 'mvn -f main\\pom.xml -Dtest=VideoSourceTest test'\r\n+ * Run from the repository root with\r\n+ * {@code mvn -f main/pom.xml -Dtest=VideoSourceTest test}.\r\n  *\r\n  * @author Glenn Anciado\r\n  * @version 1.0\r\n  */\r\n"
+                },
+                {
+                    "date": 1797347600195,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -9,9 +9,9 @@\n /**\r\n  * Verifies frame-index calculations and boundary handling used by video seeking.\r\n  *\r\n  * Run from the repository root with\r\n- * {@code mvn -f main/pom.xml -Dtest=VideoSourceTest test}.\r\n+ * 'mvn -f main/pom.xml -Dtest=VideoSourceTest test'\r\n  *\r\n  * @author Glenn Anciado\r\n  * @version 1.0\r\n  */\r\n"
+                },
+                {
+                    "date": 1797347768178,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -8,9 +8,9 @@\n \r\n /**\r\n  * Verifies frame-index calculations and boundary handling used by video seeking.\r\n  *\r\n- * Run from the repository root with\r\n+ * <p>Run from the repository root with\r\n  * {@code mvn -f main/pom.xml -Dtest=VideoSourceTest test}.\r\n  *\r\n  * @author Glenn Anciado\r\n  * @version 1.0\r\n"
+                }
+            ],
+            "date": 1797347230536,
+            "name": "Commit-0",
+            "content": "package videoapp.core;\r\n\r\nimport org.junit.jupiter.api.Test;\r\n\r\nimport static org.junit.jupiter.api.Assertions.assertEquals;\r\nimport static org.junit.jupiter.api.Assertions.assertFalse;\r\nimport static org.junit.jupiter.api.Assertions.assertTrue;\r\n\r\n/**\r\n * Verifies frame-index calculations and boundary handling used by video seeking.\r\n *\r\n * Run with\r\n * 'mvn -f main\\pom.xml -Dtest=VideoSourceTest test'\r\n *\r\n * @author Glenn Anciado\r\n * @version 1.0\r\n */\r\nclass VideoSourceTest {\r\n    // Ensures seeking advances only while the decoder is before the target frame.\r\n    @Test\r\n    void onlyAdvancesWhenTheNextFrameIndexIsBeforeTheSeekTarget() {\r\n        assertTrue(VideoSource.shouldAdvanceSeek(11313.0, 11314));\r\n        assertFalse(VideoSource.shouldAdvanceSeek(11314.0, 11314));\r\n        assertFalse(VideoSource.shouldAdvanceSeek(11315.0, 11314));\r\n        assertFalse(VideoSource.shouldAdvanceSeek(Double.NaN, 11314));\r\n    }\r\n\r\n    // Rejects decoder positions that have passed the requested frame.\r\n    @Test\r\n    void acceptsOnlyAnExactNextFramePositionAfterSeeking() {\r\n        assertTrue(VideoSource.isAtSeekTarget(11314.0, 11314));\r\n        assertFalse(VideoSource.isAtSeekTarget(11315.0, 11314));\r\n        assertFalse(VideoSource.isAtSeekTarget(Double.NaN, 11314));\r\n    }\r\n\r\n    // Maps timestamps to a valid frame at or before the requested time.\r\n    @Test\r\n    void mapsSeekTimeToFrameAtOrBeforeRequestedTime() {\r\n        assertEquals(15, VideoSource.targetFrameFor(500, 30.0, 100));\r\n        assertEquals(0, VideoSource.targetFrameFor(-100, 30.0, 100));\r\n        assertEquals(99, VideoSource.targetFrameFor(10_000, 30.0, 100));\r\n    }\r\n\r\n    // Returns an invalid frame index when FPS or frame-count metadata is unusable.\r\n    @Test\r\n    void rejectsFrameMappingWithoutUsableVideoMetadata() {\r\n        assertEquals(-1, VideoSource.targetFrameFor(500, 0.0, 100));\r\n        assertEquals(-1, VideoSource.targetFrameFor(500, 30.0, 0));\r\n    }\r\n}\r\n"
+        }
+    ]
+}

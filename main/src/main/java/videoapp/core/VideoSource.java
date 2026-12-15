@@ -13,6 +13,7 @@ import org.opencv.videoio.Videoio;
 
 public class VideoSource {
     private static final int MAX_SEEK_ADJUSTMENT_FRAMES = 60;
+    private static final int SEEK_PREROLL_FRAMES = 2;
     private VideoCapture capture;
 
     public boolean open(String path) {
@@ -62,33 +63,56 @@ public class VideoSource {
         }
         long duration = durationMs();
         if (duration > 0) {
-            double ratio = Math.max(0.0, Math.min(ms / (double) duration, 1.0));
+            ms = Math.max(0, Math.min(ms, duration));
+        }
+
+        double fps = fps();
+        long frames = frameCount();
+        long targetFrame = targetFrameFor(ms, fps, frames);
+        if (duration > 0) {
+            double ratio = Math.max(0.0,
+                    (targetFrame - SEEK_PREROLL_FRAMES) / (double) frames);
             if (capture.set(Videoio.CAP_PROP_POS_AVI_RATIO, ratio)) {
-                for (int i = 0; i < MAX_SEEK_ADJUSTMENT_FRAMES && ms > 0; i++) {
+                for (int i = 0; i < MAX_SEEK_ADJUSTMENT_FRAMES && targetFrame > 0; i++) {
+                    double nextFrame = capture.get(Videoio.CAP_PROP_POS_FRAMES);
+                    if (!shouldAdvanceSeek(nextFrame, targetFrame)) {
+                        break;
+                    }
                     if (!capture.grab()) {
                         break;
                     }
-                    double position = capture.get(Videoio.CAP_PROP_POS_MSEC);
-                    if (!Double.isFinite(position) || position >= ms) {
-                        break;
-                    }
                 }
-                return true;
+                if (isAtSeekTarget(capture.get(Videoio.CAP_PROP_POS_FRAMES), targetFrame)) {
+                    return true;
+                }
             }
         }
-        if (capture.set(Videoio.CAP_PROP_POS_MSEC, ms)) {
+
+        if (capture.set(Videoio.CAP_PROP_POS_MSEC, ms) &&
+                (targetFrame < 0 || isAtSeekTarget(capture.get(Videoio.CAP_PROP_POS_FRAMES), targetFrame))) {
             return true;
         }
-        double fps = fps();
-        long frames = frameCount();
-        if (fps > 0 && frames > 0) {
-            double targetFrame = (ms / 1000.0) * fps;
-            targetFrame = Math.max(0.0, Math.min(targetFrame, frames - 1));
-            if (capture.set(Videoio.CAP_PROP_POS_FRAMES, targetFrame)) {
-                return true;
-            }
+
+        if (targetFrame >= 0 && capture.set(Videoio.CAP_PROP_POS_FRAMES, targetFrame)) {
+            return isAtSeekTarget(capture.get(Videoio.CAP_PROP_POS_FRAMES), targetFrame);
         }
         return false;
+    }
+
+    static boolean shouldAdvanceSeek(double nextFrameIndex, long targetFrame) {
+        return Double.isFinite(nextFrameIndex) && nextFrameIndex < targetFrame;
+    }
+
+    static boolean isAtSeekTarget(double nextFrameIndex, long targetFrame) {
+        return Double.isFinite(nextFrameIndex) && Math.round(nextFrameIndex) == targetFrame;
+    }
+
+    static long targetFrameFor(long ms, double fps, long frameCount) {
+        if (frameCount <= 0 || !(fps > 0 && Double.isFinite(fps))) {
+            return -1;
+        }
+        double frame = Math.floor(Math.max(0, ms) * fps / 1000.0);
+        return Math.max(0, Math.min((long) frame, frameCount - 1));
     }
 
     public int width() {

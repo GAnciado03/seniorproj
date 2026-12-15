@@ -1,5 +1,6 @@
 package videoapp.ui;
 
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 
@@ -7,14 +8,16 @@ import java.util.function.BiConsumer;
  * Stores shared playback settings and notifies listeners of changes.
  *
  * @author Glenn Anciado
- * @version 1.0
+ * @version 1.1
  */
 
-public class PlaybackSettings {
+public final class PlaybackSettings {
     private static final PlaybackSettings INSTANCE = new PlaybackSettings();
+
     public static PlaybackSettings get() {
         return INSTANCE;
     }
+
     private PlaybackSettings() {}
 
     private volatile double speed = 1.0;
@@ -25,6 +28,14 @@ public class PlaybackSettings {
 
     public double speed() {return speed;}
     public int decodePercent() {return decodePercent;}
+
+    public void addListener(BiConsumer<Double, Integer> listener) {
+        listeners.addIfAbsent(Objects.requireNonNull(listener, "listener"));
+    }
+
+    public void removeListener(BiConsumer<Double, Integer> listener) {
+        listeners.remove(listener);
+    }
 
     public void setSpeed(double s) {
         double v = Math.max(0.1, Math.min(4.0, s));

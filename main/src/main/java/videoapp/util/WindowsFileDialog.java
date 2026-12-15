@@ -26,14 +26,14 @@ import static com.sun.jna.platform.win32.COM.COMUtils.checkRC;
 /**
  * Opens the Windows Shell file picker.
  *
- * @version 1.0
+ * @author Glenn Anciado
+ * @version 1.1
  */
 final class WindowsFileDialog {
     private static final GUID FILE_OPEN_DIALOG_CLASS = new GUID("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7");
     private static final GUID FILE_OPEN_DIALOG_INTERFACE = new GUID("D57C7288-D4AD-4768-BE02-9D969532D960");
     private static final GUID SHELL_ITEM_INTERFACE = new GUID("43826D1E-E718-42EE-BC55-A1E261C37BFE");
 
-    // IFileOpenDialog inherits the IUnknown, IModalWindow and IFileDialog methods in this order.
     private static final int SHOW = 3;
     private static final int SET_FILE_TYPES = 4;
     private static final int SET_FILE_TYPE_INDEX = 5;
@@ -57,7 +57,6 @@ final class WindowsFileDialog {
             return open(ownerHandle, title, directory, csv);
         }
 
-        // Keep Swing dispatching events while the picker runs its own modal COM loop.
         SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
         FutureTask<File> selection = new FutureTask<>(() -> open(ownerHandle, title, directory, csv)) {
             @Override

@@ -1,0 +1,22 @@
+{
+    "sourceFile": "main/src/test/java/videoapp/ui/OverlayPayloadBuilderTest.java",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1797347240335,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1797347766325,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -12,9 +12,9 @@\n \r\n /**\r\n  * Verifies static and timed overlay payload construction.\r\n  *\r\n- * Run from the repository root with\r\n+ * <p>Run from the repository root with\r\n  * {@code mvn -f main/pom.xml -Dtest=OverlayPayloadBuilderTest test}.\r\n  *\r\n  * @author Glenn Anciado\r\n  * @version 1.0\r\n"
+                }
+            ],
+            "date": 1797347240335,
+            "name": "Commit-0",
+            "content": "package videoapp.ui;\r\n\r\nimport org.junit.jupiter.api.Test;\r\n\r\nimport java.io.File;\r\nimport java.util.ArrayList;\r\nimport java.util.List;\r\n\r\nimport static org.junit.jupiter.api.Assertions.assertEquals;\r\nimport static org.junit.jupiter.api.Assertions.assertFalse;\r\nimport static org.junit.jupiter.api.Assertions.assertTrue;\r\n\r\n/**\r\n * Verifies static and timed overlay payload construction.\r\n *\r\n * Run with\r\n * 'mvn -f main\\pom.xml -Dtest=OverlayPayloadBuilderTest test'\r\n *\r\n * @author Glenn Anciado\r\n * @version 1.0\r\n */\r\nclass OverlayPayloadBuilderTest {\r\n    // Builds a static payload and verifies its points are copied from the caller's list.\r\n    @Test\r\n    void buildsStaticPayloadWithCopiedPoints() {\r\n        List<OverlayPoint> points = new ArrayList<>();\r\n        points.add(new OverlayPoint(0.25, 0.75));\r\n        File source = new File(\"overlay.csv\");\r\n\r\n        OverlayPayload payload = OverlayPayload.builder(source)\r\n                .staticPoints(points)\r\n                .heatmap(new int[][]{{1}}, 1)\r\n                .message(\"loaded\")\r\n                .build();\r\n        points.clear();\r\n\r\n        assertEquals(source, payload.source());\r\n        assertEquals(1, payload.staticPoints().size());\r\n        assertTrue(payload.timedPoints().isEmpty());\r\n        assertFalse(payload.timed());\r\n        assertEquals(\"loaded\", payload.message());\r\n    }\r\n\r\n    // Builds a timed payload without populating the static-point collection.\r\n    @Test\r\n    void buildsTimedPayload() {\r\n        TimedOverlayPoint point = new TimedOverlayPoint(0.25, 0.75, 1200);\r\n\r\n        OverlayPayload payload = OverlayPayload.builder(new File(\"timed.csv\"))\r\n                .timedPoints(List.of(point))\r\n                .build();\r\n\r\n        assertTrue(payload.timed());\r\n        assertEquals(List.of(point), payload.timedPoints());\r\n        assertTrue(payload.staticPoints().isEmpty());\r\n    }\r\n}\r\n"
+        }
+    ]
+}

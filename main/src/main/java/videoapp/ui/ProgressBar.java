@@ -252,7 +252,8 @@ public class ProgressBar extends JPanel{
     public void showSettingsMenu(JPopupMenu menu) {
         if (menu == null) return;
         Dimension ps = menu.getPreferredSize();
-        int x = settings.getWidth() - (ps != null ? ps.width : 0);
+        int menuWidth = ps != null ? ps.width : 0;
+        int x = (settings.getWidth() - menuWidth) / 2;
         int y = settings.getHeight();
         menu.show(settings, x, y);
     }

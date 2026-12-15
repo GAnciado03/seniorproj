@@ -1,0 +1,22 @@
+{
+    "sourceFile": "main/src/test/java/videoapp/ui/SettingsMenuTest.java",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1797347211582,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1797347756938,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -12,9 +12,9 @@\n \r\n /**\r\n  * Verifies playback speed, resolution display, and dark-mode menu callbacks.\r\n  *\r\n- * Run from the repository root with\r\n+ * <p>Run from the repository root with\r\n  * {@code mvn -f main/pom.xml -Dtest=SettingsMenuTest test}.\r\n  *\r\n  * @author Glenn Anciado\r\n  * @version 1.0\r\n"
+                }
+            ],
+            "date": 1797347211582,
+            "name": "Commit-0",
+            "content": "package videoapp.ui;\r\n\r\nimport org.junit.jupiter.api.Test;\r\n\r\nimport javax.swing.*;\r\nimport java.awt.Component;\r\nimport java.util.concurrent.atomic.AtomicReference;\r\n\r\nimport static org.junit.jupiter.api.Assertions.assertEquals;\r\nimport static org.junit.jupiter.api.Assertions.assertFalse;\r\nimport static org.junit.jupiter.api.Assertions.assertTrue;\r\n\r\n/**\r\n * Verifies playback speed, resolution display, and dark-mode menu callbacks.\r\n *\r\n * Run with \r\n * 'mvn -f main\\pom.xml -Dtest=SettingsMenuTest test'\r\n *\r\n * @author Glenn Anciado\r\n * @version 1.0\r\n */\r\nclass SettingsMenuTest {\r\n    // Selects a playback speed and confirms the speed callback receives it.\r\n    @Test\r\n    void speedSubmenuSelectsAndReportsTheCurrentSpeed() throws Exception {\r\n        AtomicReference<Double> selectedSpeed = new AtomicReference<>();\r\n\r\n        SwingUtilities.invokeAndWait(() -> {\r\n            SettingsMenu menu = createMenu(selectedSpeed::set, enabled -> {});\r\n            JMenu speed = (JMenu) menu.getComponent(0);\r\n            assertEquals(4, speed.getItemCount());\r\n            assertTrue(speed.getItem(1).isSelected());\r\n\r\n            speed.getItem(2).doClick();\r\n\r\n            assertEquals(1.5, selectedSpeed.get(), 0.0001);\r\n        });\r\n    }\r\n\r\n    // Displays the active resolution as read-only information in the resolution submenu.\r\n    @Test\r\n    void resolutionSubmenuShowsCurrentResolutionWithoutChangingIt() throws Exception {\r\n        SwingUtilities.invokeAndWait(() -> {\r\n            SettingsMenu menu = createMenu(speed -> {}, enabled -> {});\r\n            JMenu resolution = (JMenu) menu.getComponent(1);\r\n            JMenuItem current = resolution.getItem(0);\r\n\r\n            assertEquals(\"Current: 960x540\", current.getText());\r\n            assertFalse(current.isEnabled());\r\n        });\r\n    }\r\n\r\n    // Confirms the dark-mode menu item reports both enabled and disabled states.\r\n    @Test\r\n    void darkModeItemRemainsAToggle() throws Exception {\r\n        AtomicReference<Boolean> darkMode = new AtomicReference<>();\r\n\r\n        SwingUtilities.invokeAndWait(() -> {\r\n            SettingsMenu menu = createMenu(speed -> {}, darkMode::set);\r\n            Component component = menu.getComponent(3);\r\n            JMenuItem item = (JMenuItem) component;\r\n\r\n            item.doClick();\r\n\r\n            assertEquals(Boolean.TRUE, darkMode.get());\r\n            item.doClick();\r\n            assertEquals(Boolean.FALSE, darkMode.get());\r\n        });\r\n    }\r\n\r\n    private SettingsMenu createMenu(java.util.function.DoubleConsumer onSpeed,\r\n                                    java.util.function.Consumer<Boolean> onDarkMode) {\r\n        return new SettingsMenu(\r\n                1.0, 100, onSpeed, percent -> {}, (width, height) -> {},\r\n                1280, 720, 960, 540, false, onDarkMode);\r\n    }\r\n}\r\n"
+        }
+    ]
+}

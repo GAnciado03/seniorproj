@@ -1,0 +1,18 @@
+{
+    "sourceFile": "main/src/main/java/videoapp/Driver.java",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1797180120694,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1797180120694,
+            "name": "Commit-0",
+            "content": "package videoapp;\n\nimport nu.pattern.OpenCV;\nimport videoapp.core.VideoPlayer;\nimport videoapp.ui.FullscreenManager;\nimport videoapp.ui.VideoPanelRenderer;\nimport videoapp.ui.VideoPlayerFrame;\nimport videoapp.util.CsvOverlayLoader;\n\nimport javax.swing.SwingUtilities;\nimport javax.swing.UIManager;\n\n/**\n * Starts OpenCV and displays the video player window.\n *\n * @author Glenn Anciado\n * @version 2.0\n */\n\npublic final class Driver {\n    private Driver() {}\n\n    public static void main(String[] args) throws Exception {\n        OpenCV.loadLocally();\n        UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());\n        SwingUtilities.invokeLater(() -> createFrame().setVisible(true));\n    }\n\n    private static VideoPlayerFrame createFrame() {\n        VideoPanelRenderer panel = new VideoPanelRenderer();\n        VideoPlayer player = new VideoPlayer(panel);\n        FullscreenManager fullscreenManager = new FullscreenManager();\n        CsvOverlayLoader overlayLoader = new CsvOverlayLoader();\n        return new VideoPlayerFrame(panel, player, fullscreenManager, overlayLoader);\n    }\n}\n"
+        }
+    ]
+}
