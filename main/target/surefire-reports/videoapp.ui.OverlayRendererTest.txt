@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: videoapp.ui.OverlayRendererTest
 -------------------------------------------------------------------------------
-Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.230 s -- in videoapp.ui.OverlayRendererTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.179 s -- in videoapp.ui.OverlayRendererTest
