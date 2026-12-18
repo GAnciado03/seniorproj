@@ -22,6 +22,16 @@ Description: Desktop Java/Swing video player that overlays gaze points from CSV 
 2. The player renders the video, overlays numbered gaze circles, and shows a heatmap summary at the end of playback.
 3. Use the gear icon for playback speed, resolution, and dark mode toggles; use the fullscreen icon to maximize/minimize.
 
+## Tests
+
+Run the test suite from the repository root:
+
+```bash
+mvn -f main/pom.xml test
+```
+
+See [main/TESTING.md](main/TESTING.md) for individual tests and the optional video benchmark.
+
 ## Repository Notes
 
 - `jgs-testing-data/` contain local-only test assets and are ignored via `.gitignore`.
