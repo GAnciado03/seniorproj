@@ -113,7 +113,7 @@ public class ProgressBar extends JPanel{
         applyTheme(theme);
     }
 
-    public void applyTheme(ThemePalette palette) {
+    public final void applyTheme(ThemePalette palette) {
         if (palette == null) {
             return;
         }

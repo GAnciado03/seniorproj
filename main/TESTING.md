@@ -35,4 +35,3 @@ Provide a video path to run ten seek samples and decode up to 300 frames. For ex
 ```bash
 mvn -f main/pom.xml "-Dvideoapp.benchmark.video=../jgs-testing-data/person 13/P13 world.mp4" -Dtest=VideoPerformanceBenchmarkTest test
 ```
-

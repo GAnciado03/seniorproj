@@ -171,7 +171,7 @@ public class VideoPlayerFrame extends JFrame{
 
         wireLoadButton(this.loadButton, fsState, chooserHandler);
         configureProgressUpdates(lastDurationMs);
-        configureProgressInteractions(lastDurationMs, decodePercent, lockedW, lockedH, currentSpeed, resizeDebounce, fsState);
+        configureProgressInteractions(lastDurationMs, decodePercent, lockedW, lockedH, currentSpeed, fsState);
 
         setMinimumSize(new Dimension(600, 400));
         pack();
@@ -209,7 +209,7 @@ public class VideoPlayerFrame extends JFrame{
     private Timer createResizeDebounce(AtomicInteger decodePercent,
                                        AtomicInteger lockedW,
                                        AtomicInteger lockedH) {
-        Timer resizeDebounce = new Timer(140, e -> {
+        Timer timer = new Timer(140, e -> {
             int lw = lockedW.get();
             int lh = lockedH.get();
             if (lw > 0 && lh > 0) {
@@ -219,8 +219,8 @@ public class VideoPlayerFrame extends JFrame{
                 this.player.setTargetSize(target[0], target[1]);
             }
         });
-        resizeDebounce.setRepeats(false);
-        return resizeDebounce;
+        timer.setRepeats(false);
+        return timer;
     }
 
     private void wireLoadButton(JButton loadBtn,
@@ -322,7 +322,6 @@ public class VideoPlayerFrame extends JFrame{
                                                AtomicInteger lockedW,
                                                AtomicInteger lockedH,
                                                AtomicReference<Double> currentSpeed,
-                                               Timer resizeDebounce,
                                                FullscreenManager.State[] fsState) {
         this.progressBar.setOnPlay(() -> {
             this.player.togglePause();

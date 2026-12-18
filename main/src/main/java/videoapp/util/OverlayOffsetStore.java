@@ -26,8 +26,10 @@ public final class OverlayOffsetStore {
             String key = keyFor(csv);
             if (key == null) return null;
             String v = PREFS.get(key, null);
-            return (v != null) ? Long.parseLong(v) : null;
-        } catch (Exception ignore) { return null; }
+            return v != null ? Long.parseLong(v) : null;
+        } catch (SecurityException | IllegalArgumentException ignore) {
+            return null;
+        }
     }
 
     public static void put(File csv, long offsetMs) {
@@ -35,7 +37,7 @@ public final class OverlayOffsetStore {
             String key = keyFor(csv);
             if (key == null) return;
             PREFS.put(key, Long.toString(offsetMs));
-        } catch (Exception ignore) {}
+        } catch (SecurityException | IllegalArgumentException ignore) {}
     }
 }
 

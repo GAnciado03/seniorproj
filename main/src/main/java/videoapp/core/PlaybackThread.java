@@ -11,6 +11,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import static java.lang.System.nanoTime;
 
@@ -106,7 +107,9 @@ public class PlaybackThread extends Thread{
                     while(paused && displayedFirstFrame && playing && !hasPendingSeek()) {
                         try {
                             pauseLock.wait();
-                        } catch (Exception e) {
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            break;
                         }
                     }
                 }
@@ -173,13 +176,15 @@ public class PlaybackThread extends Thread{
                     int ns = (int) (sleepNs % 1_000_000L);
                     try {
                         Thread.sleep(ms, ns);
-                    } catch (Exception e) {
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
                     }
                 } else {
                     nextTickNs = nanoTime();
                 }
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             encounteredError = true;
             throw e;
         } finally {
@@ -255,7 +260,10 @@ public class PlaybackThread extends Thread{
         BufferedImage awaitImage() {
             try {
                 return future.get();
-            } catch (Exception e) {
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException(e);
+            } catch (ExecutionException e) {
                 throw new RuntimeException(e);
             } finally {
                 mat.release();
