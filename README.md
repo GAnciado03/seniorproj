@@ -25,8 +25,3 @@ Description: Desktop Java/Swing video player that overlays gaze points from CSV 
 ## Repository Notes
 
 - `jgs-testing-data/` contain local-only test assets and are ignored via `.gitignore`.
-
-## Attributions
-
-Settings icon: "Settings icons" created by Freepik — from Flaticon
-https://www.flaticon.com/free-icons/settings
